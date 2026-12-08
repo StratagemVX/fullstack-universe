@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Settings size={14} style={{ marginRight: '4px' }} />
             <span>Settings</span>
           </Link>
-          <Link href="/credits" className="pill" aria-label="Creator Credits">
+          <Link href="/credits" className="pill" aria-label="@the.suryaptraa, creator credits">
             @the.suryaptraa
           </Link>
         </div>

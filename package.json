@@ -11,9 +11,10 @@
     "build": "npm --workspace=@api-universe/design-tokens run build && npm --workspace=@api-universe/curriculum run build && npm --workspace=@api-universe/api run build && npm --workspace=@api-universe/web run build",
     "typecheck": "npm --workspace=@api-universe/design-tokens run typecheck && npm --workspace=@api-universe/curriculum run typecheck && npm --workspace=@api-universe/api run typecheck && npm --workspace=@api-universe/web run typecheck",
     "test": "npm --workspace=@api-universe/curriculum run test && npm --workspace=@api-universe/api run test && node --test tests/layoutValidator.test.mjs",
-    "test:e2e": "npx playwright test"
+    "test:e2e": "node node_modules/@playwright/test/cli.js test --reporter=list"
   },
   "devDependencies": {
+    "@playwright/test": "^1.52.0",
     "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
   },

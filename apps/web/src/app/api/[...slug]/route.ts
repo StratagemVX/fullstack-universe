@@ -74,7 +74,42 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
     );
   }
 
-  return NextResponse.json({ ok: true, path: `/api${path}`, mode: 'serverless-fallback' });
+  if (path === '/v1/admin/audit') {
+    return NextResponse.json(
+      {
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Valid Bearer JWT with admin role required.',
+        mode: 'serverless-fallback',
+      },
+      { status: 401 },
+    );
+  }
+
+  if (path === '/v1/auth/login' || path === '/v1/auth/refresh') {
+    return NextResponse.json(
+      {
+        type: 'about:blank',
+        title: 'Standalone Backend Required',
+        status: 501,
+        detail: 'Full scrypt + HS256 JWT + SHA-256 refresh token rotation requires the standalone Express + SQLite backend (npm run dev on port 4000).',
+        mode: 'serverless-fallback',
+      },
+      { status: 501 },
+    );
+  }
+
+  return NextResponse.json(
+    {
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      detail: `Route /api${path} is not implemented on the serverless fallback.`,
+      mode: 'serverless-fallback',
+    },
+    { status: 404 },
+  );
 }
 
 export async function POST(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
@@ -158,5 +193,40 @@ export async function POST(req: NextRequest, context: { params: Promise<{ slug: 
     return NextResponse.json({ status: 200, body: { proxied: true, url: body.url } });
   }
 
-  return NextResponse.json({ ok: true, path: `/api${path}`, mode: 'serverless-fallback' });
+  if (path === '/v1/admin/audit') {
+    return NextResponse.json(
+      {
+        type: 'about:blank',
+        title: 'Unauthorized',
+        status: 401,
+        detail: 'Valid Bearer JWT with admin role required.',
+        mode: 'serverless-fallback',
+      },
+      { status: 401 },
+    );
+  }
+
+  if (path === '/v1/auth/login' || path === '/v1/auth/refresh') {
+    return NextResponse.json(
+      {
+        type: 'about:blank',
+        title: 'Standalone Backend Required',
+        status: 501,
+        detail: 'Full scrypt + HS256 JWT + SHA-256 refresh token rotation requires the standalone Express + SQLite backend (npm run dev on port 4000).',
+        mode: 'serverless-fallback',
+      },
+      { status: 501 },
+    );
+  }
+
+  return NextResponse.json(
+    {
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      detail: `Route /api${path} is not implemented on the serverless fallback.`,
+      mode: 'serverless-fallback',
+    },
+    { status: 404 },
+  );
 }

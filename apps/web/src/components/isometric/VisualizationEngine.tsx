@@ -24,10 +24,19 @@ export function VisualizationEngine({
   const { state, syncSession } = useLearner();
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [packetPaused, setPacketPaused] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
   const [internalMethod, setInternalMethod] = useState<HttpMethod>(module.liveRequest.method);
   const [semanticZoom, setSemanticZoom] = useState<'server' | 'database' | null>(null);
+
+  useEffect(() => {
+    setStepIndex(0);
+    setPlaying(false);
+    setPacketPaused(false);
+    setSemanticZoom(null);
+    setInternalMethod(module.liveRequest.method);
+  }, [module.slug, module.liveRequest.method]);
 
   const activeMethod = selectedMethod ?? internalMethod;
   const setActiveMethod = (m: HttpMethod) => {
@@ -64,33 +73,35 @@ export function VisualizationEngine({
     return () => clearInterval(timer);
   }, [playing, steps.length, speed]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.closest('#platform-directory'))
-      ) {
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setStepIndex((i) => Math.min(steps.length - 1, i + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setStepIndex((i) => Math.max(0, i - 1));
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        setPlaying((p) => !p);
-      } else if (e.key.toLowerCase() === 'r') {
-        e.preventDefault();
-        setStepIndex(0);
-        setPlaying(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [steps.length]);
+  const handlePlayerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName) || target.closest('#platform-directory'))
+    ) {
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setPacketPaused(false);
+      setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setPacketPaused(false);
+      setStepIndex((i) => Math.max(0, i - 1));
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      setPlaying((p) => {
+        const next = !p;
+        setPacketPaused(!next);
+        return next;
+      });
+    } else if (e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      setPacketPaused(false);
+      setReplayKey((k) => k + 1);
+    }
+  };
 
   const { nodes, edges } = useMemo(() => {
     if (semanticZoom === 'server') {
@@ -225,7 +236,7 @@ export function VisualizationEngine({
   const nextStep = steps[stepIndex + 1];
 
   return (
-    <div className="viz-engine-grid">
+    <div className="viz-engine-grid" tabIndex={-1} onKeyDown={handlePlayerKeyDown}>
       <div className="viz-canvas-col">
         <div className="viz-toolbar">
           <div className="viz-badges">
@@ -265,26 +276,51 @@ export function VisualizationEngine({
               <option value={1}>1x</option>
               <option value={2}>2x</option>
             </select>
-            <button type="button" className="btn-paper" onClick={() => setReplayKey((k) => k + 1)}>
+            <button
+              type="button"
+              className="btn-paper"
+              onClick={() => {
+                setPacketPaused(false);
+                setReplayKey((k) => k + 1);
+              }}
+            >
               Replay step
             </button>
-            <button type="button" className="btn-paper" onClick={() => setStepIndex(0)}>
+            <button
+              type="button"
+              className="btn-paper"
+              onClick={() => {
+                setPacketPaused(false);
+                setStepIndex(0);
+              }}
+            >
               Restart lesson
             </button>
-            <button type="button" className="btn-paper" onClick={() => setPlaying((p) => !p)}>
+            <button
+              type="button"
+              className="btn-paper"
+              onClick={() =>
+                setPlaying((p) => {
+                  const next = !p;
+                  setPacketPaused(!next);
+                  return next;
+                })
+              }
+            >
               {playing ? 'Pause' : 'Play'}
             </button>
           </div>
         </div>
 
         <IsometricScene
-          key={replayKey}
           nodes={nodes}
           edges={edges}
           ariaLabel={`${module.title} step ${stepIndex + 1} diagram`}
           description={currentStep.detail}
           reducedMotion={state.reducedMotion}
           playbackSpeed={speed}
+          paused={packetPaused}
+          replayNonce={replayKey}
           semanticZoomParentLabel={semanticZoom ? module.title : null}
           onExitSemanticZoom={() => setSemanticZoom(null)}
           onNodeClick={(node) => {

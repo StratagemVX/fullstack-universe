@@ -37,12 +37,12 @@ export interface PlacedEdgeCaption {
 export function computeNodeScreenBounds(node: IsoSceneNode): ScreenBox {
   const center = isoProject(node.wx, node.wy, node.wz ?? 0);
   const maxLen = Math.max(node.label.length, node.sublabel?.length ?? 0);
-  const labelWidth = Math.max(124, maxLen * 7.6 + 28);
-  const halfW = Math.max(105, labelWidth / 2);
+  const labelWidth = Math.max(132, maxLen * 7.8 + 30);
+  const halfW = Math.max(108, labelWidth / 2);
 
-  // Active selection diamond (1.08 world units = ±105px X, -84/+62px Y) + topPill/utilizationPct (topAnchorY - 26)
-  const topOffset = (node.topPill || typeof node.utilizationPct === 'number') ? 112 : 86;
-  const bottomOffset = node.sublabel ? 84 : 68;
+  // Active selection diamond (1.08 world units = ±105px X, -84/+62px Y) + topPill/utilizationPct + bottom nameplate
+  const topOffset = (node.topPill || typeof node.utilizationPct === 'number') ? 116 : 90;
+  const bottomOffset = node.sublabel ? 92 : 74;
 
   return {
     left: center.x - halfW,
@@ -116,27 +116,30 @@ export function resolveEdgeCaptionPositions(
 ): PlacedEdgeCaption[] {
   const nodeBoxes = nodes.map(computeNodeScreenBounds);
   const placed: PlacedEdgeCaption[] = [];
+  const maxNodeRight = nodeBoxes.length ? Math.max(...nodeBoxes.map((b) => b.right)) : 180;
+  const minNodeTop = nodeBoxes.length ? Math.min(...nodeBoxes.map((b) => b.top)) : -100;
+  let sideRailIndex = 0;
 
   const candidateOffsets: Array<[number, number]> = [
-    [0, -24],
-    [0, 26],
-    [-70, -28],
-    [70, -28],
-    [-70, 30],
-    [70, 30],
-    [0, -54],
-    [0, 56],
-    [-125, 0],
-    [125, 0],
-    [-110, -48],
-    [110, -48],
-    [-110, 52],
-    [110, 52],
+    [0, -28],
+    [0, 30],
+    [-76, -32],
+    [76, -32],
+    [-76, 34],
+    [76, 34],
+    [0, -58],
+    [0, 60],
+    [-135, 0],
+    [135, 0],
+    [-120, -54],
+    [120, -54],
+    [-120, 56],
+    [120, 56],
   ];
 
   for (const edge of edges) {
-    const width = Math.max(96, edge.text.length * 7.2 + 24);
-    const height = 26;
+    const width = Math.max(108, edge.text.length * 7.4 + 28);
+    const height = 28;
     let bestBox: ScreenBox | null = null;
 
     for (const [ox, oy] of candidateOffsets) {
@@ -150,8 +153,8 @@ export function resolveEdgeCaptionPositions(
         cx,
         cy,
       };
-      const hitsNode = nodeBoxes.some((nb) => boxesOverlap(candidate, nb, 16));
-      const hitsCaption = placed.some((pc) => boxesOverlap(candidate, pc.box, 12));
+      const hitsNode = nodeBoxes.some((nb) => boxesOverlap(candidate, nb, 20));
+      const hitsCaption = placed.some((pc) => boxesOverlap(candidate, pc.box, 14));
       if (!hitsNode && !hitsCaption) {
         bestBox = candidate;
         break;
@@ -159,14 +162,17 @@ export function resolveEdgeCaptionPositions(
     }
 
     if (!bestBox) {
-      const cy = edge.midY + 64 + placed.length * 30;
+      // Keyed side-rail fallback with leader line so dense topologies never overlap nameplates
+      const railCx = maxNodeRight + 24 + width / 2;
+      const railCy = minNodeTop + 20 + sideRailIndex * 36;
+      sideRailIndex += 1;
       bestBox = {
-        left: edge.midX - width / 2,
-        right: edge.midX + width / 2,
-        top: cy - height / 2,
-        bottom: cy + height / 2,
-        cx: edge.midX,
-        cy,
+        left: railCx - width / 2,
+        right: railCx + width / 2,
+        top: railCy - height / 2,
+        bottom: railCy + height / 2,
+        cx: railCx,
+        cy: railCy,
       };
     }
 

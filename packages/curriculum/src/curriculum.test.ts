@@ -50,6 +50,12 @@ test('2. manifest contains 480+ graded exercises, non-health frontend tasks, rot
   }
   assert.ok(seenIndices.size >= 3, 'Prediction correctIndex must vary across modules');
   assert.equal(DIAGRAM_FAMILIES.length, 37);
+
+  // Every one of the 37 diagram families must be mapped to at least one module
+  const coveredFamilies = new Set(CURRICULUM_MODULES.map((m) => m.diagramType));
+  for (const family of DIAGRAM_FAMILIES) {
+    assert.ok(coveredFamilies.has(family), `Diagram family "${family}" must be mapped to at least one module`);
+  }
 });
 
 test('3. manifest contains 24 track capstones and encyclopedia entries', () => {

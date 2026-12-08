@@ -44,12 +44,23 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
   const isMastered = state.completedModules.includes(module.slug);
   const isBookmarked = state.bookmarks.some((b) => b.slug === module.slug);
 
-  // Next lesson / Track capstone / Course completion
+  // Next lesson / Prerequisite / Track capstone / Course completion
   const pathModules = CURRICULUM_MODULES.filter((m) => m.path === module.path);
   const idxInPath = pathModules.findIndex((m) => m.id === module.id);
+  const prevModule = idxInPath > 0 ? pathModules[idxInPath - 1] : null;
   const nextModule = idxInPath >= 0 && idxInPath + 1 < pathModules.length ? pathModules[idxInPath + 1] : null;
   const isTrackBoundary = module.id.endsWith('.10');
   const capstoneId = `${module.trackCode.toLowerCase()}-capstone`;
+
+  const [workshopReturnStep, setWorkshopReturnStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') === 'workshop') {
+      const s = Number(params.get('step'));
+      setWorkshopReturnStep(Number.isInteger(s) && s >= 1 ? s : 1);
+    }
+  }, []);
 
   async function runLiveRequest() {
     setLiveStatus('Sending...');
@@ -166,7 +177,24 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
         <Link href="/">Home</Link> &gt;{' '}
         <Link href={`/${module.path}`}>{module.path === 'frontend' ? 'Frontend' : 'Backend'}</Link> &gt;{' '}
         <span>{module.levelTitle}</span> &gt; <strong>{module.id}</strong>
+        {prevModule && (
+          <span style={{ marginLeft: '12px' }}>
+            · Prerequisite:{' '}
+            <Link href={`/${prevModule.path}/${prevModule.slug}`} style={{ textDecoration: 'underline' }}>
+              {prevModule.id}
+            </Link>
+          </span>
+        )}
       </nav>
+
+      {workshopReturnStep !== null && (
+        <div className="callout-box callout-positive" style={{ marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <span>Came from <strong>Robotics Workshop Trace (Step {workshopReturnStep})</strong></span>
+          <Link href={`/fullstack?step=${workshopReturnStep}`} className="btn-paper btn-positive">
+            ← Return to Workshop Step {workshopReturnStep}
+          </Link>
+        </div>
+      )}
 
       <div className="pill-row">
         <span className="pill">{module.levelTitle}</span>

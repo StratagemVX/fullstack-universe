@@ -7,27 +7,46 @@ import { useLearner } from './LearnerProvider';
 
 export function CapstoneDetailView({ capstone }: { capstone: CapstoneProject }) {
   const { state, markExerciseVerified, setNote } = useLearner();
-  const [submission, setSubmission] = useState(
-    `// ${capstone.trackCode} Capstone Verification\n// Contracts: ${capstone.contracts.join(', ')}\nassert(traceId && status === 201);`,
-  );
+  const starterTemplate = `// ${capstone.trackCode} Capstone Starter (replace with your contract assertions)\n// Contracts: ${capstone.contracts.join(', ')}\n`;
+  const [submission, setSubmission] = useState(starterTemplate);
+  const [selfReviewChecked, setSelfReviewChecked] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const isVerified = state.verifiedExercises.includes(capstone.id);
 
   function verifyCapstone() {
-    const hasAssert = submission.includes('assert') && submission.trim().length > 24;
-    if (hasAssert) {
-      markExerciseVerified(capstone.id);
-      setFeedback({
-        ok: true,
-        text: `Capstone ${capstone.trackCode} verified! All rubric criteria checked against your submission.`,
-      });
-    } else {
+    const trimmed = submission.trim();
+    if (trimmed === starterTemplate.trim()) {
       setFeedback({
         ok: false,
-        text: 'Expected: include at least one explicit `assert(...)` verifying the contract and trace before submitting.',
+        text: 'Expected: edit the starter template and write original contract assertions before submitting.',
       });
+      return;
     }
+    const hasAssertCall = /assert\s*\(/.test(trimmed) || /expect\s*\(/.test(trimmed);
+    const mentionsContract = capstone.contracts.some((c) => trimmed.toLowerCase().includes(c.split(' ')[0].toLowerCase())) || /\b(200|201|401|403|409|422)\b/.test(trimmed);
+
+    if (!hasAssertCall || !mentionsContract) {
+      setFeedback({
+        ok: false,
+        text: `Expected: include an explicit assert(...) or expect(...) checking at least one contract (${capstone.contracts[0]}) or HTTP status code.`,
+      });
+      return;
+    }
+
+    if (!selfReviewChecked) {
+      setFeedback({
+        ok: false,
+        text: 'Auto-checks passed, but human-reviewed rubric items are still Review-Pending. Confirm the self-review checklist below to record capstone completion.',
+      });
+      return;
+    }
+
+    markExerciseVerified(capstone.id);
+    setFeedback({
+      ok: true,
+      text: `Capstone ${capstone.trackCode} verified! Automated contract assertions passed and self-review checklist confirmed.`,
+    });
   }
 
   return (
@@ -41,7 +60,7 @@ export function CapstoneDetailView({ capstone }: { capstone: CapstoneProject }) 
         <span className="pill">{capstone.path}</span>
         <span className="pill">{capstone.trackCode}</span>
         <span className={`pill ${isVerified ? 'pill-progress' : ''}`}>
-          {isVerified ? '✓ Verified' : 'Not run'}
+          {isVerified ? '✓ Verified' : selfReviewChecked ? 'Auto-Check Ready' : 'Review-Pending'}
         </span>
       </div>
 
@@ -60,7 +79,7 @@ export function CapstoneDetailView({ capstone }: { capstone: CapstoneProject }) 
         </section>
 
         <section className="paper-card">
-          <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>Grading Rubric</h2>
+          <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>Grading Rubric (Auto + Human Review)</h2>
           <ul className="state-change-list">
             {capstone.rubric.map((r) => (
               <li key={r}>{r}</li>
@@ -70,13 +89,21 @@ export function CapstoneDetailView({ capstone }: { capstone: CapstoneProject }) 
       </div>
 
       <section className="paper-card" style={{ marginBottom: 'var(--space-14)' }}>
-        <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>Starter Artifact &amp; Verification</h2>
+        <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>Deliverable &amp; Contract Assertions</h2>
         <textarea
           aria-label="Capstone verification artifact"
           className="textarea-paper"
           value={submission}
           onChange={(e) => setSubmission(e.target.value)}
         />
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: 'var(--text-caption)' }}>
+          <input
+            type="checkbox"
+            checked={selfReviewChecked}
+            onChange={(e) => setSelfReviewChecked(e.target.checked)}
+          />
+          <span>Self-Review Confirmation: I verified edge cases, accessibility, and failure recovery for {capstone.trackCode}.</span>
+        </label>
         <div className="pill-row" style={{ marginTop: 'var(--space-10)' }}>
           <button type="button" className="btn-paper btn-positive" onClick={verifyCapstone}>
             Submit &amp; Verify Capstone
@@ -95,8 +122,9 @@ export function CapstoneDetailView({ capstone }: { capstone: CapstoneProject }) 
       <section className="paper-card">
         <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>Capstone Notes</h2>
         <textarea
+          aria-label="Capstone notes"
           className="textarea-paper"
-          placeholder="Document your trace explanation, test results, and trade-offs..."
+          placeholder="Document architecture trade-offs or design decisions..."
           value={state.notes[capstone.id] ?? ''}
           onChange={(e) => setNote(capstone.id, e.target.value)}
         />

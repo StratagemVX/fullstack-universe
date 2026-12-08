@@ -31,6 +31,8 @@ interface IsometricSceneProps {
   description: string;
   reducedMotion?: boolean;
   playbackSpeed?: 0.5 | 1 | 2;
+  paused?: boolean;
+  replayNonce?: number;
   onNodeClick?: (node: IsoSceneNodeWithScreen) => void;
   semanticZoomParentLabel?: string | null;
   onExitSemanticZoom?: () => void;
@@ -50,6 +52,8 @@ export function IsometricScene({
   description,
   reducedMotion = false,
   playbackSpeed = 1,
+  paused = false,
+  replayNonce = 0,
   onNodeClick,
   semanticZoomParentLabel,
   onExitSemanticZoom,
@@ -57,24 +61,40 @@ export function IsometricScene({
   linearFallbackSteps,
 }: IsometricSceneProps) {
   const pathRefs = useRef<Record<string, SVGPathElement | null>>({});
-  const [markerProgress, setMarkerProgress] = useState(0);
+  const [markerProgress, setMarkerProgress] = useState(reducedMotion ? 1 : 0);
+  const pausedProgressRef = useRef(0);
 
   useEffect(() => {
     if (reducedMotion) {
-      setMarkerProgress(0.5);
+      setMarkerProgress(1);
+      return;
+    }
+    if (paused) {
       return;
     }
     let raf = 0;
-    const start = performance.now();
-    const cycleMs = 1800 / playbackSpeed;
+    const cycleMs = 1400 / playbackSpeed;
+    const initialOffset = pausedProgressRef.current >= 1 ? 0 : pausedProgressRef.current;
+    const start = performance.now() - initialOffset * cycleMs;
+
     const loop = (now: number) => {
-      const t = ((now - start) % cycleMs) / cycleMs;
+      const t = Math.min(1, (now - start) / cycleMs);
+      pausedProgressRef.current = t;
       setMarkerProgress(t);
-      raf = requestAnimationFrame(loop);
+      if (t < 1) {
+        raf = requestAnimationFrame(loop);
+      }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [reducedMotion, edges, playbackSpeed]);
+  }, [reducedMotion, edges, playbackSpeed, paused, replayNonce]);
+
+  useEffect(() => {
+    pausedProgressRef.current = 0;
+    if (!reducedMotion) {
+      setMarkerProgress(0);
+    }
+  }, [edges, replayNonce, reducedMotion]);
 
   const sortedNodes = useMemo(() => {
     return [...nodes].sort((a, b) => a.wx + a.wy - (b.wx + b.wy));
@@ -88,8 +108,10 @@ export function IsometricScene({
         if (!fromNode || !toNode) return null;
         const aWorld = getNodePortWorld(fromNode.icon, fromNode.wx, fromNode.wy, 'frontRight');
         const bWorld = getNodePortWorld(toNode.icon, toNode.wx, toNode.wy, 'bottomLeft');
+        const aScreen = isoProject(aWorld.x, aWorld.y, aWorld.z ?? 0);
+        const bScreen = isoProject(bWorld.x, bWorld.y, bWorld.z ?? 0);
         const { d, mid } = buildIsoConnectionPath(aWorld, bWorld, edge.elbowWorld);
-        return { ...edge, d, mid };
+        return { ...edge, d, mid, aScreen, bScreen };
       })
       .filter((e): e is NonNullable<typeof e> => e !== null);
   }, [edges, nodes]);
@@ -106,7 +128,8 @@ export function IsometricScene({
     return computeBoundsViewBox(sortedNodes, captions, extraPts, 30);
   }, [sortedNodes, captions, computedEdges]);
 
-  const clickableNames = sortedNodes.filter((n) => n.clickable).map((n) => n.label);
+  const clickableNodes = sortedNodes.filter((n) => n.clickable && Boolean(onNodeClick));
+  const clickableNames = clickableNodes.map((n) => n.label);
   const derivedHint =
     footerRightHint ??
     (clickableNames.length > 0
@@ -208,18 +231,21 @@ export function IsometricScene({
                       : 'url(#arrow-req)';
 
             return (
-              <path
-                key={edge.id}
-                ref={(el) => {
-                  pathRefs.current[edge.id] = el;
-                }}
-                d={edge.d}
-                stroke={stroke}
-                strokeWidth={edge.status === 'active' ? 2.4 : 1.6}
-                strokeDasharray={edge.status === 'pending' ? '5 4' : undefined}
-                strokeLinecap="round"
-                markerEnd={markerEnd}
-              />
+              <g key={`edge-group-${edge.id}`}>
+                <path
+                  ref={(el) => {
+                    pathRefs.current[edge.id] = el;
+                  }}
+                  d={edge.d}
+                  stroke={stroke}
+                  strokeWidth={edge.status === 'active' ? 2.4 : 1.6}
+                  strokeDasharray={edge.status === 'pending' ? '5 4' : undefined}
+                  strokeLinecap="round"
+                  markerEnd={markerEnd}
+                />
+                <circle cx={edge.aScreen.x} cy={edge.aScreen.y} r="3" fill="var(--color-background-primary)" stroke={stroke} strokeWidth="1.4" />
+                <circle cx={edge.bScreen.x} cy={edge.bScreen.y} r="3" fill="var(--color-background-primary)" stroke={stroke} strokeWidth="1.4" />
+              </g>
             );
           })}
         </g>
@@ -246,16 +272,37 @@ export function IsometricScene({
                     : edge.kind === 'handshake'
                       ? 'var(--color-surface-processing)'
                       : REQUEST_COLOR;
+              const packetLabel =
+                edge.kind === 'error'
+                  ? 'ERR !'
+                  : edge.kind === 'response'
+                    ? '← RES'
+                    : edge.kind === 'handshake'
+                      ? '⇄ HS'
+                      : 'REQ →';
               return (
-                <circle
-                  key={`marker-${edge.id}`}
-                  cx={pt.x}
-                  cy={pt.y}
-                  r="5.5"
-                  fill={fill}
-                  stroke="var(--color-text-primary)"
-                  strokeWidth="1.4"
-                />
+                <g key={`marker-${edge.id}`} transform={`translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`}>
+                  <rect
+                    x="-20"
+                    y="-10"
+                    width="40"
+                    height="20"
+                    rx={edge.kind === 'response' ? '10' : '4'}
+                    fill={fill}
+                    stroke="var(--color-text-primary)"
+                    strokeWidth="1.4"
+                  />
+                  <text
+                    textAnchor="middle"
+                    y="3.5"
+                    fontSize="8.5"
+                    fontWeight="700"
+                    fontFamily="var(--font-mono)"
+                    fill={edge.kind === 'handshake' ? 'var(--color-text-primary)' : '#FFFFFF'}
+                  >
+                    {packetLabel}
+                  </text>
+                </g>
               );
             })}
         </g>
@@ -429,6 +476,32 @@ export function IsometricScene({
         </div>
         <span className="iso-hint">{derivedHint}</span>
       </div>
+
+      {clickableNodes.length > 0 && onNodeClick && (
+        <div
+          style={{
+            padding: '8px 12px',
+            borderTop: '1px solid var(--color-border-subtle)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '6px',
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontSize: 'var(--text-caption)', fontWeight: 700 }}>Inspectable objects:</span>
+          {clickableNodes.map((node) => (
+            <button
+              key={`inspect-btn-${node.id}`}
+              type="button"
+              className="btn-paper"
+              style={{ minHeight: '32px', padding: '4px 10px', fontSize: 'var(--text-caption)' }}
+              onClick={() => onNodeClick(node)}
+            >
+              Inspect {node.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {linearFallbackSteps && linearFallbackSteps.length > 0 && (
         <details style={{ padding: '8px 12px', borderTop: '1px solid var(--color-border-subtle)', fontSize: 'var(--text-caption)' }}>

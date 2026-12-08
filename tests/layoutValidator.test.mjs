@@ -90,3 +90,32 @@ test('2. 2-endpoint HTTP mode preserves distinct bounds without clipping', () =>
   const b = computeNodeScreenBounds(pair[1]);
   assert.equal(boxesOverlap(a, b, 28), false);
 });
+
+test('3. Workshop Step 1 nodes and caption do not overlap API Service nameplate', () => {
+  const wsNodes = [
+    { id: 'ws-browser', label: 'Browser', sublabel: 'HTML + CSSOM', wx: -2.3, wy: 0.7 },
+    { id: 'ws-api', label: 'API Service', sublabel: 'Idle', wx: 0.5, wy: -1.1 },
+    { id: 'ws-db', label: 'Database', sublabel: 'seats_left: 1', wx: 2.3, wy: 0.7 },
+  ];
+  const resolved = resolveExistingCollisions(wsNodes, 30);
+  for (let i = 0; i < resolved.length; i++) {
+    for (let j = i + 1; j < resolved.length; j++) {
+      assert.equal(boxesOverlap(computeNodeScreenBounds(resolved[i]), computeNodeScreenBounds(resolved[j]), 28), false);
+    }
+  }
+});
+
+test('4. Dense 4-node network-topology (Phone Router / Transport / Receiver) resolves with >= 28px clearance', () => {
+  const dense = [
+    { id: 'client', label: 'Client', sublabel: 'Browser', wx: 0, wy: 0 },
+    { id: 'router', label: 'Phone Router', sublabel: 'Forwarding', wx: 0.1, wy: 0.1 },
+    { id: 'transport', label: 'Transport (TCP/QUIC)', sublabel: 'Handshake', wx: 0.2, wy: 0.2 },
+    { id: 'receiver', label: 'Receiver', sublabel: ':443 Ingress', wx: 0.3, wy: 0.3 },
+  ];
+  const resolved = resolveExistingCollisions(dense, 30);
+  for (let i = 0; i < resolved.length; i++) {
+    for (let j = i + 1; j < resolved.length; j++) {
+      assert.equal(boxesOverlap(computeNodeScreenBounds(resolved[i]), computeNodeScreenBounds(resolved[j]), 28), false);
+    }
+  }
+});
