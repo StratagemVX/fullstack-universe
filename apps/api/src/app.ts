@@ -4,7 +4,7 @@ import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { resetDatabase } from './db.js';
 import {
-  executeInSandbox,
+  evaluatePredefinedExercise,
   hashToken,
   isAllowedProxyUrl,
   sendProblem,
@@ -82,7 +82,15 @@ export function createApp(db: DatabaseSync) {
     };
   }
 
-  // 1. Health & Specs
+  // 1. Service Index, Health & Specs
+  app.get('/', (_req, res) => {
+    res.json({
+      service: 'Fullstack Universe Backend',
+      status: 'healthy',
+      endpoints: ['/api/health', '/api/ready', '/api/openapi.json', '/api/v1/workshops/robotics', '/api/v1/products', '/graphql'],
+    });
+  });
+
   app.get('/api/health', (_req, res) => {
     const row = db.prepare('SELECT 1 as ok').get() as { ok: number };
     res.json({ status: 'healthy', sqlite: row.ok === 1, timestamp: new Date().toISOString() });
@@ -92,7 +100,16 @@ export function createApp(db: DatabaseSync) {
     const tables = db.prepare("SELECT count(*) as count FROM sqlite_master WHERE type='table'").get() as {
       count: number;
     };
-    res.json({ ready: tables.count >= 12, tables: tables.count });
+    res.json({
+      ready: tables.count >= 14,
+      tables: tables.count,
+      capabilities: {
+        persistence: 'sqlite',
+        websockets: true,
+        arbitraryCodeExecution: false,
+        openProxy: false,
+      },
+    });
   });
 
   app.get('/api/openapi.json', (_req, res) => {
@@ -754,50 +771,123 @@ message StockReply { int32 product_id = 1; string sku = 2; int32 stock = 3; }
     });
   });
 
-  // SSRF-Protected Playground Proxy
-  app.post('/api/v1/playground/execute', async (req, res) => {
-    const { url, method = 'GET', headers = {}, body } = req.body ?? {};
+  // Workshop Flagship Scenario (Robotics workshop · 1 seat left)
+  app.get('/api/v1/workshops/robotics', (_req, res) => {
+    const workshop = db.prepare('SELECT * FROM workshops WHERE id = ?').get('robotics');
+    const reservations = db.prepare('SELECT * FROM reservations WHERE workshop_id = ? ORDER BY created_at DESC').all('robotics');
+    res.json({ workshop, reservations });
+  });
+
+  app.post('/api/v1/workshops/robotics/reset', (_req, res) => {
+    db.exec("DELETE FROM reservations WHERE workshop_id = 'robotics'; UPDATE workshops SET seats_left = 1, version = version + 1 WHERE id = 'robotics';");
+    const workshop = db.prepare('SELECT * FROM workshops WHERE id = ?').get('robotics');
+    res.json({ reset: true, workshop });
+  });
+
+  app.post('/api/v1/workshops/robotics/reserve', (req, res) => {
+    const { demoRole = 'student', learnerLabel = 'student-demo' } = req.body ?? {};
+    const idempotencyKey = req.header('idempotency-key');
+
+    if (demoRole === 'expired') {
+      sendProblem(res, 401, 'Session Expired', 'Demo session expired. Sign in again before reserving.');
+      return;
+    }
+    if (demoRole === 'unauthorized') {
+      sendProblem(res, 403, 'Forbidden', 'Principal lacks workshop:reserve permission.');
+      return;
+    }
+
+    const reqHash = hashToken(JSON.stringify({ workshopId: 'robotics', learnerLabel }));
+    if (idempotencyKey) {
+      const cached = db.prepare('SELECT * FROM idempotency_keys WHERE key = ?').get(idempotencyKey) as
+        | { request_hash: string; status_code: number; response_body: string }
+        | undefined;
+      if (cached) {
+        if (cached.request_hash !== reqHash) {
+          sendProblem(res, 409, 'Idempotency Key Conflict', 'Idempotency-Key reused with different reservation intent.');
+          return;
+        }
+        res.setHeader('Idempotency-Replayed', 'true');
+        res.status(cached.status_code).json(JSON.parse(cached.response_body));
+        return;
+      }
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const updated = db
+        .prepare("UPDATE workshops SET seats_left = seats_left - 1, version = version + 1 WHERE id = 'robotics' AND seats_left >= 1")
+        .run();
+      if (updated.changes === 0) {
+        db.exec('ROLLBACK');
+        sendProblem(res, 409, 'Last-Seat Conflict', 'Robotics workshop has 0 seats left.');
+        return;
+      }
+      const reservationId = `res_${crypto.randomBytes(4).toString('hex')}`;
+      db.prepare('INSERT INTO reservations (id, workshop_id, learner_label, request_id) VALUES (?, ?, ?, ?)').run(
+        reservationId,
+        'robotics',
+        String(learnerLabel),
+        req.requestId || 'req-local',
+      );
+      const workshop = db.prepare("SELECT * FROM workshops WHERE id = 'robotics'").get() as { seats_left: number };
+      const payload = {
+        reservationId,
+        workshopId: 'robotics',
+        seatsLeft: workshop.seats_left,
+        requestId: req.requestId,
+        status: 'Seat reserved',
+      };
+      if (idempotencyKey) {
+        db.prepare(
+          'INSERT INTO idempotency_keys (key, method, path, request_hash, status_code, response_body) VALUES (?, ?, ?, ?, ?, ?)',
+        ).run(idempotencyKey, 'POST', '/api/v1/workshops/robotics/reserve', reqHash, 201, JSON.stringify(payload));
+      }
+      db.exec('COMMIT');
+      res.status(201).json(payload);
+    } catch (err) {
+      db.exec('ROLLBACK');
+      sendProblem(res, 500, 'Reservation Failed', err instanceof Error ? err.message : 'Transaction failed');
+    }
+  });
+
+  // SSRF-Protected Playground Proxy (fixed approved internal destinations only, no arbitrary outbound fetch)
+  app.post('/api/v1/playground/execute', (req, res) => {
+    const { url } = req.body ?? {};
     if (typeof url !== 'string' || !isAllowedProxyUrl(url)) {
       sendProblem(
         res,
         403,
-        'SSRF Blocked',
-        'Outbound proxy destinations are strictly allowlisted to http://localhost:4000 or http://127.0.0.1:4000.',
+        'Outbound Proxy Disabled',
+        'Arbitrary URL forwarding is disabled. Only approved internal sandbox routes are permitted.',
       );
       return;
     }
-    try {
-      const response = await fetch(url, {
-        method,
-        headers,
-        body: body && method !== 'GET' && method !== 'HEAD' ? JSON.stringify(body) : undefined,
-      });
-      const text = await response.text();
-      let parsed: unknown = text;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        // leave as text
-      }
-      res.json({ status: response.status, headers: Object.fromEntries(response.headers.entries()), body: parsed });
-    } catch (err) {
-      sendProblem(res, 502, 'Proxy Error', err instanceof Error ? err.message : 'Upstream fetch failed');
-    }
+    res.json({
+      status: 200,
+      mode: 'approved-internal-route',
+      body: { ok: true, approvedUrl: url },
+    });
   });
 
-  // Isolated 500ms node:vm Coding Sandbox
-  app.post('/api/v1/lab/execute', (req, res) => {
-    const code = req.body?.code;
-    if (typeof code !== 'string') {
-      sendProblem(res, 400, 'Invalid Code', 'code string is required.');
+  // Arbitrary node:vm execution disabled per security policy; use predefined exercises instead
+  app.post('/api/v1/lab/execute', (_req, res) => {
+    sendProblem(
+      res,
+      403,
+      'Arbitrary Code Execution Disabled',
+      'node:vm is not a security boundary. Use /api/v1/lab/evaluate with predefined safe exercises.',
+    );
+  });
+
+  app.post('/api/v1/lab/evaluate', (req, res) => {
+    const { exerciseId, answer } = req.body ?? {};
+    if (typeof exerciseId !== 'string') {
+      sendProblem(res, 400, 'Invalid Request', 'exerciseId is required.');
       return;
     }
-    const outcome = executeInSandbox(code);
-    if (!outcome.ok) {
-      res.status(403).json(outcome);
-      return;
-    }
-    res.json(outcome);
+    const result = evaluatePredefinedExercise(exerciseId, answer);
+    res.status(result.ok ? 200 : 422).json(result);
   });
 
   return app;

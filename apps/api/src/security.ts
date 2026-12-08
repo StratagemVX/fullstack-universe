@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import vm from 'node:vm';
 import type { Response } from 'express';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'api-universe-dev-jwt-secret-32-chars!!';
@@ -131,33 +130,36 @@ export function isAllowedProxyUrl(rawUrl: string): boolean {
   }
 }
 
-export function executeInSandbox(code: string): { ok: boolean; result?: unknown; logs: string[]; error?: string } {
-  const logs: string[] = [];
-  const sandbox = {
-    console: {
-      log: (...args: unknown[]) => logs.push(args.map((a) => String(a)).join(' ')),
+export function evaluatePredefinedExercise(
+  exerciseId: string,
+  answer: unknown,
+): { ok: boolean; mode: 'fixture'; message: string; expected?: string } {
+  const catalog: Record<string, { expected: string; hint: string }> = {
+    'seat-decrement': {
+      expected: 'seats_left >= 1',
+      hint: 'Atomic reservation requires checking seats_left >= 1 inside the UPDATE WHERE clause.',
     },
-    JSON,
-    Math,
-    Date,
-    Array,
-    Object,
-    String,
-    Number,
-    Boolean,
+    'http-201': {
+      expected: '201',
+      hint: 'Resource creation returns 201 Created with the created reservation ID.',
+    },
+    'idempotency-header': {
+      expected: 'Idempotency-Key',
+      hint: 'Clients send Idempotency-Key so retries do not create duplicate reservations.',
+    },
   };
-  const context = vm.createContext(sandbox);
-  try {
-    const wrapped = `(function() {\n${code}\n})()`;
-    const result = vm.runInContext(wrapped, context, { timeout: 500 });
-    return { ok: true, result, logs };
-  } catch (err) {
-    return {
-      ok: false,
-      logs,
-      error: err instanceof Error ? err.message : 'Sandbox execution failed',
-    };
+  const spec = catalog[exerciseId];
+  if (!spec) {
+    return { ok: false, mode: 'fixture', message: `Unknown predefined exercise "${exerciseId}".` };
   }
+  const normalized = String(answer ?? '').trim();
+  const passed = normalized === spec.expected;
+  return {
+    ok: passed,
+    mode: 'fixture',
+    expected: spec.expected,
+    message: passed ? 'Passed predefined fixture check.' : spec.hint,
+  };
 }
 
 export class TokenBucketLimiter {

@@ -118,6 +118,21 @@ export function initSchema(db: DatabaseSync): void {
       detail TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS workshops (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      seats_left INTEGER NOT NULL CHECK(seats_left >= 0),
+      version INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS reservations (
+      id TEXT PRIMARY KEY,
+      workshop_id TEXT NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
+      learner_label TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
 
@@ -173,10 +188,22 @@ export function seedDatabase(db: DatabaseSync): void {
       'Initialized synthetic educational sandbox',
     );
   }
+
+  const workshopCount = db.prepare('SELECT COUNT(*) as c FROM workshops').get() as { c: number };
+  if (workshopCount.c === 0) {
+    db.prepare('INSERT INTO workshops (id, title, seats_left, version) VALUES (?, ?, ?, ?)').run(
+      'robotics',
+      'Robotics workshop',
+      1,
+      1,
+    );
+  }
 }
 
 export function resetDatabase(db: DatabaseSync): void {
   db.exec(`
+    DELETE FROM reservations;
+    DELETE FROM workshops;
     DELETE FROM audit_logs;
     DELETE FROM jobs;
     DELETE FROM events;

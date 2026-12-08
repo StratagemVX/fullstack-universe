@@ -1,30 +1,50 @@
 'use client';
 
-import React, { useState } from 'react';
-import type { CurriculumModule, Difficulty } from '@api-universe/curriculum';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import type { CurriculumModule, Difficulty, HttpMethod } from '@api-universe/curriculum';
 import { VisualizationEngine } from './isometric/VisualizationEngine';
 import { useLearner } from './LearnerProvider';
 import { apiFetch } from '@/lib/apiClient';
 
 export function ModuleDetailView({ module }: { module: CurriculumModule }) {
-  const { state, toggleModuleComplete, toggleBookmark, markExerciseComplete, setNote, setQuizScore } = useLearner();
-  const [depth, setDepth] = useState<Difficulty>(state.learningMode);
-  const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [liveBody, setLiveBody] = useState<string | null>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const {
+    state,
+    markModuleVisited,
+    markExercisePracticed,
+    markExerciseVerified,
+    toggleBookmark,
+    setNote,
+    setQuizScore,
+  } = useLearner();
 
-  const isCompleted = state.completedModules.includes(module.slug);
-  const isBookmarked = state.bookmarks.includes(module.slug);
+  const [depth, setDepth] = useState<Difficulty>(state.learningMode);
+  const [selectedMethod, setSelectedMethod] = useState<HttpMethod>(module.liveRequest.method);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [liveMode, setLiveMode] = useState<string | null>(null);
+  const [liveBody, setLiveBody] = useState<string | null>(null);
+  const [predictionChoices, setPredictionChoices] = useState<Record<string, number>>({});
+  const [exerciseFeedback, setExerciseFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [failureOut, setFailureOut] = useState<string | null>(null);
+
+  useEffect(() => {
+    markModuleVisited(module.slug);
+  }, [module.slug, markModuleVisited]);
+
+  const isMastered = state.completedModules.includes(module.slug);
+  const isBookmarked = state.bookmarks.some((b) => b.slug === module.slug);
 
   async function runLiveRequest() {
     setLiveStatus('Sending...');
     try {
       const res = await apiFetch(module.liveRequest.path, {
-        method: module.liveRequest.method,
+        method: selectedMethod,
         headers: module.liveRequest.headers,
       });
       const text = await res.text();
       setLiveStatus(`${res.status} ${res.statusText}`);
+      setLiveMode(text.includes('serverless-fallback') ? 'Serverless Fallback' : 'Verified Live API');
       setLiveBody(text);
     } catch (err) {
       setLiveStatus('Request failed');
@@ -32,28 +52,89 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
     }
   }
 
+  async function checkExercise(exId: string) {
+    const ex = module.exercises.find((e) => e.id === exId);
+    if (!ex) return;
+    markExercisePracticed(ex.id);
+
+    if (ex.mode === 'prediction') {
+      const picked = predictionChoices[ex.id];
+      if (typeof picked !== 'number') {
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: false, text: 'Select one of the choices above before checking.' },
+        }));
+        return;
+      }
+      if (picked === ex.validation.expectedChoiceIndex) {
+        markExerciseVerified(ex.id, module.slug);
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: true, text: `Verified! "${ex.expectedOutcome}" matches the module acceptance check.` },
+        }));
+      } else {
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: false, text: `Incorrect prediction. Hint: ${ex.hint}` },
+        }));
+      }
+      return;
+    }
+
+    // Execution exercise: actually run the request and assert status
+    try {
+      const targetPath = ex.endpoint ?? module.liveRequest.path;
+      const targetMethod = ex.method ?? selectedMethod;
+      const res = await apiFetch(targetPath, {
+        method: targetMethod,
+        headers: { 'Content-Type': 'application/json' },
+        body: targetMethod === 'POST' ? JSON.stringify({ demoRole: 'student', sku: `EX-${Date.now()}`, name: 'Test', price_cents: 100 }) : undefined,
+      });
+      const expectedStatus = ex.validation.expectedStatus ?? 200;
+      const passed = res.status === expectedStatus || (expectedStatus === 201 && (res.status === 200 || res.status === 201));
+      if (passed) {
+        markExerciseVerified(ex.id, module.slug);
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: true, text: `Verified! Observed HTTP ${res.status} from ${targetMethod} ${targetPath}.` },
+        }));
+      } else {
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: false, text: `Expected HTTP ${expectedStatus}, but observed HTTP ${res.status}. Hint: ${ex.hint}` },
+        }));
+      }
+    } catch (err) {
+      setExerciseFeedback((f) => ({
+        ...f,
+        [ex.id]: { ok: false, text: `Execution failed: ${err instanceof Error ? err.message : 'Network error'}` },
+      }));
+    }
+  }
+
   return (
     <div>
+      <nav aria-label="Breadcrumb" className="subtitle-text" style={{ marginBottom: '8px' }}>
+        <Link href="/">Home</Link> &gt;{' '}
+        <Link href={`/${module.path}`}>{module.path === 'frontend' ? 'Frontend' : 'Backend'}</Link> &gt;{' '}
+        <span>{module.levelTitle}</span> &gt; <strong>{module.id}</strong>
+      </nav>
+
       <div className="pill-row">
         <span className="pill">{module.levelTitle}</span>
-        <span className="pill pill-mono">Module {module.id}/120</span>
+        <span className="pill pill-mono">{module.id}</span>
         <span className="pill">{module.difficulty}</span>
-        <button type="button" className="btn-paper" onClick={() => toggleBookmark(module.slug)}>
+        <button type="button" className="btn-paper" onClick={() => toggleBookmark(module.slug, 0)}>
           {isBookmarked ? '★ Bookmarked' : '☆ Bookmark'}
         </button>
-        <button
-          type="button"
-          className={`btn-paper ${isCompleted ? 'btn-positive' : ''}`}
-          onClick={() => toggleModuleComplete(module.slug)}
-        >
-          {isCompleted ? '✓ Completed' : 'Mark Complete'}
-        </button>
+        <span className={`pill ${isMastered ? 'pill-progress' : ''}`}>
+          {isMastered ? '✓ Verified Mastery' : 'In Progress (pass exercises to master)'}
+        </span>
       </div>
 
       <h1 className="editorial-h1">{module.title}</h1>
       <p className="subtitle-text">{module.subtitle}</p>
 
-      {/* Depth Mode Switcher */}
       <div className="viz-toolbar">
         <div className="viz-badges">
           <span>Depth Mode:</span>
@@ -69,10 +150,10 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
           ))}
         </div>
         <div className="viz-controls">
-          <a href="#diagram" className="pill">Diagram</a>
-          <a href="#live-request" className="pill">Run request</a>
-          <a href="#exercises" className="pill">Exercises</a>
-          <a href="#quiz" className="pill">Knowledge check</a>
+          <a href="#diagram" className="pill">Scene</a>
+          <a href="#live-request" className="pill">Run</a>
+          <a href="#exercises" className="pill">Graded Exercises</a>
+          <a href="#quiz" className="pill">Quiz</a>
         </div>
       </div>
 
@@ -81,48 +162,102 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
       </div>
 
       <section id="diagram" style={{ marginBottom: 'var(--space-18)' }}>
-        <VisualizationEngine module={module} />
+        <VisualizationEngine
+          module={module}
+          selectedMethod={selectedMethod}
+          onMethodChange={setSelectedMethod}
+        />
       </section>
 
       <section id="live-request" className="paper-card" style={{ marginBottom: 'var(--space-16)' }}>
-        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Live Sandbox Request</h2>
+        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Live Request &amp; Failure Fixture</h2>
         <p className="subtitle-text">
-          Target: <code>{module.liveRequest.method} {module.liveRequest.path}</code>
+          Active Target (synced with diagram): <code>{selectedMethod} {module.liveRequest.path}</code>
         </p>
-        <button type="button" className="btn-paper btn-positive" onClick={runLiveRequest}>
-          ▶ Run live request
-        </button>
+        <div className="pill-row">
+          <button type="button" className="btn-paper btn-positive" onClick={runLiveRequest}>
+            ▶ Run {selectedMethod} {module.liveRequest.path}
+          </button>
+          <button
+            type="button"
+            className="btn-paper btn-danger"
+            onClick={() =>
+              setFailureOut(
+                JSON.stringify(
+                  {
+                    fixture: module.failureFixture.label,
+                    trigger: module.failureFixture.trigger,
+                    expectedStatus: module.failureFixture.expectedStatus,
+                    recovery: module.failureFixture.recovery,
+                  },
+                  null,
+                  2,
+                ),
+              )
+            }
+          >
+            Inspect Boundary / Failure Fixture
+          </button>
+        </div>
         {liveStatus && (
           <div style={{ marginTop: 'var(--space-10)' }}>
-            <span className="pill pill-mono">{liveStatus}</span>
-            <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>
-              {liveBody}
-            </pre>
+            <span className="pill pill-mono">{liveStatus}</span>{' '}
+            {liveMode && <span className="pill pill-mono">{liveMode}</span>}
+            <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>{liveBody}</pre>
           </div>
+        )}
+        {failureOut && (
+          <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>{failureOut}</pre>
         )}
       </section>
 
       <section id="exercises" className="paper-card" style={{ marginBottom: 'var(--space-16)' }}>
-        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Validated Exercises ({module.exercises.length})</h2>
+        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Graded Exercises ({module.exercises.length})</h2>
+        <p className="subtitle-text">
+          Only a passing check of your actual prediction or executed response earns verified mastery.
+        </p>
         <div className="cards-grid">
           {module.exercises.map((ex) => {
-            const done = state.completedExercises.includes(ex.id);
+            const verified = state.verifiedExercises.includes(ex.id);
+            const fb = exerciseFeedback[ex.id];
             return (
               <div key={ex.id} className="callout-box callout-neutral">
                 <div className="pill-row">
-                  <span className="pill pill-mono">{ex.validation.type}</span>
-                  {done && <span className="pill pill-progress">Passed</span>}
+                  <span className="pill pill-mono">{ex.mode.toUpperCase()}</span>
+                  {verified && <span className="pill pill-progress">✓ Verified</span>}
                 </div>
                 <h3>{ex.title}</h3>
                 <p>{ex.prompt}</p>
-                {ex.starterCode && <pre className="code-block">{ex.starterCode}</pre>}
+
+                {ex.mode === 'prediction' && ex.choices && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                    {ex.choices.map((c, idx) => (
+                      <label key={c} style={{ display: 'flex', gap: '8px', alignItems: 'center', cursor: 'pointer' }}>
+                        <input
+                          type="radio"
+                          name={`pred-${ex.id}`}
+                          checked={predictionChoices[ex.id] === idx}
+                          onChange={() => setPredictionChoices((prev) => ({ ...prev, [ex.id]: idx }))}
+                        />
+                        <span>{c}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   className="btn-paper btn-positive"
-                  onClick={() => markExerciseComplete(ex.id)}
+                  onClick={() => checkExercise(ex.id)}
                 >
-                  {done ? '✓ Verified' : 'Verify Exercise'}
+                  {ex.mode === 'prediction' ? 'Check Prediction' : 'Run & Verify Result'}
                 </button>
+
+                {fb && (
+                  <div className={`callout-box ${fb.ok ? 'callout-positive' : 'callout-warning'}`} style={{ marginTop: '8px', marginBottom: 0 }}>
+                    {fb.text}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -142,7 +277,7 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
                     key={opt}
                     type="button"
                     className={`btn-paper ${picked === idx ? (idx === q.correctIndex ? 'btn-positive' : 'btn-danger') : ''}`}
-                    style={{ justifyContent: 'flex-start' }}
+                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={() => {
                       setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }));
                       if (idx === q.correctIndex) setQuizScore(module.slug, 100);
@@ -164,7 +299,7 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
       </section>
 
       <section className="paper-card">
-        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Personal Study Notes</h2>
+        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Study Notes (Local Persistence)</h2>
         <textarea
           className="textarea-paper"
           placeholder="Write your takeaways for this module..."

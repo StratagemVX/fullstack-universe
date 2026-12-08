@@ -7,6 +7,10 @@ const SEED_PRODUCTS = [
   { id: 4, sku: 'API-SEC-04', name: 'Zero-Trust WAF Ruleset', category: 'Security', price_cents: 9900, stock: 5, version: 1 },
 ];
 
+let fallbackWorkshopSeats = 1;
+const fallbackReservations: Array<{ id: string; learnerLabel: string }> = [];
+const fallbackIdempotency = new Map<string, { status: number; body: Record<string, unknown> }>();
+
 function isAllowedProxy(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
@@ -36,6 +40,13 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
     const found = SEED_PRODUCTS.find((p) => p.id === id);
     if (!found) return NextResponse.json({ status: 404, title: 'Not Found' }, { status: 404 });
     return NextResponse.json(found);
+  }
+  if (path === '/v1/workshops/robotics') {
+    return NextResponse.json({
+      workshop: { id: 'robotics', title: 'Robotics workshop', seats_left: fallbackWorkshopSeats },
+      reservations: fallbackReservations,
+      mode: 'serverless-fallback',
+    });
   }
   if (path === '/v1/sandbox/state') {
     return NextResponse.json({ products: SEED_PRODUCTS, orders: [], mode: 'serverless-fallback' });
@@ -69,6 +80,65 @@ export async function GET(req: NextRequest, context: { params: Promise<{ slug: s
 export async function POST(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
   const { slug } = await context.params;
   const path = '/' + slug.join('/');
+
+  if (path === '/v1/workshops/robotics/reset') {
+    fallbackWorkshopSeats = 1;
+    fallbackReservations.length = 0;
+    fallbackIdempotency.clear();
+    return NextResponse.json({
+      reset: true,
+      workshop: { id: 'robotics', title: 'Robotics workshop', seats_left: fallbackWorkshopSeats },
+      mode: 'serverless-fallback',
+    });
+  }
+
+  if (path === '/v1/workshops/robotics/reserve') {
+    const body = await req.json().catch(() => ({}));
+    const demoRole = String(body?.demoRole ?? 'student');
+    const learnerLabel = String(body?.learnerLabel ?? 'student-demo');
+    const idemKey = req.headers.get('idempotency-key');
+
+    if (demoRole === 'expired') {
+      return NextResponse.json({ status: 401, title: 'Session Expired', detail: 'Demo session expired.' }, { status: 401 });
+    }
+    if (demoRole === 'unauthorized') {
+      return NextResponse.json({ status: 403, title: 'Forbidden', detail: 'Insufficient permission.' }, { status: 403 });
+    }
+    if (idemKey && fallbackIdempotency.has(idemKey)) {
+      const cached = fallbackIdempotency.get(idemKey)!;
+      return NextResponse.json(cached.body, { status: cached.status, headers: { 'Idempotency-Replayed': 'true' } });
+    }
+    if (fallbackWorkshopSeats < 1) {
+      return NextResponse.json({ status: 409, title: 'Last-Seat Conflict', detail: '0 seats left.' }, { status: 409 });
+    }
+    fallbackWorkshopSeats -= 1;
+    const reservationId = `res_fb_${Date.now().toString(36)}`;
+    fallbackReservations.unshift({ id: reservationId, learnerLabel });
+    const payload = {
+      reservationId,
+      workshopId: 'robotics',
+      seatsLeft: fallbackWorkshopSeats,
+      status: 'Seat reserved',
+      mode: 'serverless-fallback',
+    };
+    if (idemKey) fallbackIdempotency.set(idemKey, { status: 201, body: payload });
+    return NextResponse.json(payload, { status: 201 });
+  }
+
+  if (path === '/v1/lab/evaluate') {
+    const body = await req.json().catch(() => ({}));
+    const expected: Record<string, string> = {
+      'seat-decrement': 'seats_left >= 1',
+      'http-201': '201',
+      'idempotency-header': 'Idempotency-Key',
+    };
+    const target = expected[String(body?.exerciseId ?? '')];
+    const ok = Boolean(target) && String(body?.answer ?? '').trim() === target;
+    return NextResponse.json(
+      { ok, mode: 'fixture', expected: target, message: ok ? 'Passed predefined fixture check.' : 'Check expected value.' },
+      { status: ok ? 200 : 422 },
+    );
+  }
 
   if (path === '/v1/lab/execute') {
     return NextResponse.json(

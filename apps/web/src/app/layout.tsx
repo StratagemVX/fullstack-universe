@@ -5,9 +5,9 @@ import { LearnerProvider } from '@/components/LearnerProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'API Universe — Zero-to-Mastery Interactive API Engineering Laboratory',
+  title: 'Fullstack Universe — Zero-to-Production Frontend & Backend Engineering Lab',
   description:
-    '120 modules, 240+ validated exercises, 12 capstones, 17 isometric diagram families, 7-layer 2.5D architecture explorer, and full multi-protocol backend.',
+    '240 modules across 24 Frontend & Backend tracks, 480+ graded exercises, 24 capstones, 37 isometric 2.5D scene families, Testing Universe, and Security Universe.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
