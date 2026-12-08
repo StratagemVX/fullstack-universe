@@ -1,0 +1,25 @@
+export const DESIGN_TOKENS = {
+  palette: {
+    canvas: '#F7EFE4',
+    secondary: '#F8F0E6',
+    alternate: '#F9F2E8',
+    ink: '#1D1B18',
+    danger: '#7D241D',
+    success: '#2F8A43',
+    positive: '#CFE3B2',
+    warning: '#F8D5CF',
+    database: '#E7DDF5',
+    supporting: '#EBE3F1',
+    processing: '#F6E6C9',
+    neutral: '#F1E8DB',
+    successSurface: '#DFF0DE',
+    code: '#F4EBE0',
+    borderStrong: '#5F584F',
+    borderDefault: '#8F877C',
+    borderSubtle: '#B6AC9F',
+  },
+  fonts: {
+    editorial: '"Times New Roman", Times, Georgia, serif',
+    mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  },
+} as const;

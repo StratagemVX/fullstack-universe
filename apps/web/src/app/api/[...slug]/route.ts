@@ -1,0 +1,92 @@
+import { NextResponse, type NextRequest } from 'next/server';
+
+const SEED_PRODUCTS = [
+  { id: 1, sku: 'API-GW-01', name: 'Edge API Gateway License', category: 'Infrastructure', price_cents: 4900, stock: 25, version: 1 },
+  { id: 2, sku: 'API-SDK-02', name: 'TypeScript SDK Generator', category: 'Developer Tools', price_cents: 2900, stock: 40, version: 1 },
+  { id: 3, sku: 'API-OBS-03', name: 'OpenTelemetry Collector Pack', category: 'Observability', price_cents: 7900, stock: 12, version: 1 },
+  { id: 4, sku: 'API-SEC-04', name: 'Zero-Trust WAF Ruleset', category: 'Security', price_cents: 9900, stock: 5, version: 1 },
+];
+
+function isAllowedProxy(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const port = parsed.port || '80';
+    return parsed.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1') && port === '4000';
+  } catch {
+    return false;
+  }
+}
+
+export async function GET(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const { slug } = await context.params;
+  const path = '/' + slug.join('/');
+
+  if (path === '/health') {
+    return NextResponse.json({ status: 'healthy', mode: 'serverless-fallback', timestamp: new Date().toISOString() });
+  }
+  if (path === '/ready') {
+    return NextResponse.json({ ready: true, mode: 'serverless-fallback' });
+  }
+  if (path === '/v1/products') {
+    return NextResponse.json({ items: SEED_PRODUCTS, count: SEED_PRODUCTS.length });
+  }
+  if (path.startsWith('/v1/products/')) {
+    const id = Number(path.split('/').pop());
+    const found = SEED_PRODUCTS.find((p) => p.id === id);
+    if (!found) return NextResponse.json({ status: 404, title: 'Not Found' }, { status: 404 });
+    return NextResponse.json(found);
+  }
+  if (path === '/v1/sandbox/state') {
+    return NextResponse.json({ products: SEED_PRODUCTS, orders: [], mode: 'serverless-fallback' });
+  }
+  if (path === '/v1/monitoring/metrics') {
+    return NextResponse.json({ p50Ms: 4.2, p95Ms: 14.8, p99Ms: 28.5, errorRate: 0.0, mode: 'serverless-fallback' });
+  }
+  if (path === '/v1/realtime/info') {
+    return NextResponse.json({
+      websocketPath: '/ws',
+      ssePath: '/api/v1/sse/stream',
+      requiresPersistentServer: true,
+      serverlessFallback: true,
+    });
+  }
+  if (path === '/v1/admin/audit') {
+    return NextResponse.json({ status: 401, title: 'Unauthorized', detail: 'Bearer JWT required.' }, { status: 401 });
+  }
+  if (path.startsWith('/v1/debug/scenarios/')) {
+    const scenario = path.split('/').pop();
+    const status = scenario === 'validation' ? 422 : scenario === 'upstream-timeout' ? 504 : 404;
+    return NextResponse.json(
+      { type: `https://api-universe.dev/problems/${status}`, title: 'Synthetic Scenario', status, detail: `Scenario ${scenario}` },
+      { status },
+    );
+  }
+
+  return NextResponse.json({ ok: true, path: `/api${path}`, mode: 'serverless-fallback' });
+}
+
+export async function POST(req: NextRequest, context: { params: Promise<{ slug: string[] }> }) {
+  const { slug } = await context.params;
+  const path = '/' + slug.join('/');
+
+  if (path === '/v1/lab/execute') {
+    return NextResponse.json(
+      { ok: false, error: 'Isolated node:vm execution is disabled (403) in serverless fallback. Run local Express backend.' },
+      { status: 403 },
+    );
+  }
+
+  if (path === '/v1/playground/execute') {
+    const body = await req.json().catch(() => ({}));
+    if (!isAllowedProxy(String(body?.url ?? ''))) {
+      return NextResponse.json(
+        { status: 403, title: 'SSRF Blocked', detail: 'Outbound proxy strictly allowlisted to localhost:4000.' },
+        { status: 403 },
+      );
+    }
+    return NextResponse.json({ status: 200, body: { proxied: true, url: body.url } });
+  }
+
+  return NextResponse.json({ ok: true, path: `/api${path}`, mode: 'serverless-fallback' });
+}
