@@ -13,14 +13,17 @@ import {
 
 interface LearnerContextValue {
   state: LearnerState;
+  markModuleVisited: (slug: string) => void;
+  markExercisePracticed: (id: string) => void;
+  markExerciseVerified: (id: string, moduleSlug?: string) => void;
   toggleModuleComplete: (slug: string) => void;
-  markExerciseComplete: (id: string) => void;
-  toggleBookmark: (slug: string) => void;
+  toggleBookmark: (slug: string, stepIndex?: number) => void;
   setNote: (key: string, value: string) => void;
   setLearningMode: (mode: Difficulty) => void;
   setReducedMotion: (reduced: boolean) => void;
   setQuizScore: (slug: string, score: number) => void;
   syncSession: (sync: SessionSyncState) => void;
+  resetProgress: () => void;
 }
 
 const LearnerContext = createContext<LearnerContextValue | null>(null);
@@ -40,6 +43,47 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const markModuleVisited = useCallback(
+    (slug: string) => {
+      updateState((prev) =>
+        prev.visitedModules.includes(slug)
+          ? prev
+          : { ...prev, visitedModules: [...prev.visitedModules, slug] },
+      );
+    },
+    [updateState],
+  );
+
+  const markExercisePracticed = useCallback(
+    (id: string) => {
+      updateState((prev) =>
+        prev.practicedExercises.includes(id)
+          ? prev
+          : { ...prev, practicedExercises: [...prev.practicedExercises, id] },
+      );
+    },
+    [updateState],
+  );
+
+  const markExerciseVerified = useCallback(
+    (id: string, moduleSlug?: string) => {
+      updateState((prev) => {
+        const verifiedExercises = prev.verifiedExercises.includes(id)
+          ? prev.verifiedExercises
+          : [...prev.verifiedExercises, id];
+        const practicedExercises = prev.practicedExercises.includes(id)
+          ? prev.practicedExercises
+          : [...prev.practicedExercises, id];
+        const completedModules =
+          moduleSlug && !prev.completedModules.includes(moduleSlug)
+            ? [...prev.completedModules, moduleSlug]
+            : prev.completedModules;
+        return { ...prev, verifiedExercises, practicedExercises, completedModules };
+      });
+    },
+    [updateState],
+  );
+
   const toggleModuleComplete = useCallback(
     (slug: string) => {
       updateState((prev) => {
@@ -55,24 +99,15 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     [updateState],
   );
 
-  const markExerciseComplete = useCallback(
-    (id: string) => {
-      updateState((prev) =>
-        prev.completedExercises.includes(id)
-          ? prev
-          : { ...prev, completedExercises: [...prev.completedExercises, id] },
-      );
-    },
-    [updateState],
-  );
-
   const toggleBookmark = useCallback(
-    (slug: string) => {
+    (slug: string, stepIndex?: number) => {
       updateState((prev) => {
-        const exists = prev.bookmarks.includes(slug);
+        const exists = prev.bookmarks.some((b) => b.slug === slug);
         return {
           ...prev,
-          bookmarks: exists ? prev.bookmarks.filter((s) => s !== slug) : [...prev.bookmarks, slug],
+          bookmarks: exists
+            ? prev.bookmarks.filter((b) => b.slug !== slug)
+            : [...prev.bookmarks, { slug, stepIndex }],
         };
       });
     },
@@ -111,18 +146,26 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
     saveSessionSync(sync);
   }, []);
 
+  const resetProgress = useCallback(() => {
+    saveLearnerState(DEFAULT_LEARNER_STATE);
+    setState(DEFAULT_LEARNER_STATE);
+  }, []);
+
   return (
     <LearnerContext.Provider
       value={{
         state,
+        markModuleVisited,
+        markExercisePracticed,
+        markExerciseVerified,
         toggleModuleComplete,
-        markExerciseComplete,
         toggleBookmark,
         setNote,
         setLearningMode,
         setReducedMotion,
         setQuizScore,
         syncSession,
+        resetProgress,
       }}
     >
       {children}

@@ -1,40 +1,51 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import type { CurriculumModule, DiagramStep, DiagramType } from '@api-universe/curriculum';
-import { resolveStaggeredLayout, type IsoSceneNode } from './DiagramLayoutEngine';
-import { IsometricScene, type IsoSceneEdge } from './IsometricScene';
+import type { CurriculumModule, DiagramStep, DiagramType, HttpMethod } from '@api-universe/curriculum';
+import { resolveStaggeredLayout } from './DiagramLayoutEngine';
+import { IsometricScene, type IsoSceneEdge, type IsoSceneNodeWithScreen } from './IsometricScene';
 import { useLearner } from '../LearnerProvider';
 
 const HTTP_FAMILIES = new Set<DiagramType>(['client-server', 'http-lifecycle']);
 
-const INTERNAL_STAGES = [
-  '1. Route Match',
-  '2. Validate',
-  '3. Handler',
-  '4. Serialize',
-];
+const INTERNAL_STAGES = ['1. Route Match', '2. Validate', '3. Handler', '4. Serialize'];
 
-export function VisualizationEngine({ module }: { module: CurriculumModule }) {
+export function VisualizationEngine({
+  module,
+  selectedMethod,
+  onMethodChange,
+}: {
+  module: CurriculumModule;
+  selectedMethod?: HttpMethod;
+  onMethodChange?: (m: HttpMethod) => void;
+}) {
   const { state, syncSession } = useLearner();
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [method, setMethod] = useState<string>(module.liveRequest.method);
+  const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
+  const [internalMethod, setInternalMethod] = useState<HttpMethod>(module.liveRequest.method);
   const [semanticZoom, setSemanticZoom] = useState<'server' | 'database' | null>(null);
 
-  const steps = module.steps;
+  const activeMethod = selectedMethod ?? internalMethod;
+  const setActiveMethod = (m: HttpMethod) => {
+    setInternalMethod(m);
+    onMethodChange?.(m);
+  };
+
+  // Single source of truth: steps come directly from stepsByMethod[activeMethod]
+  const steps = module.stepsByMethod[activeMethod] ?? module.steps;
   const currentStep: DiagramStep = steps[stepIndex] ?? steps[0];
-  const isHttpMode = HTTP_FAMILIES.has(module.diagramType);
+  const isHttpMode = HTTP_FAMILIES.has(module.diagramType) && module.path === 'backend';
 
   useEffect(() => {
     syncSession({
       moduleSlug: module.slug,
       title: module.title,
       stepIndex,
-      method,
+      method: activeMethod,
       diagramType: module.diagramType,
     });
-  }, [module.slug, module.title, stepIndex, method, module.diagramType, syncSession]);
+  }, [module.slug, module.title, stepIndex, activeMethod, module.diagramType, syncSession]);
 
   useEffect(() => {
     if (!playing) return;
@@ -46,11 +57,10 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
         }
         return prev + 1;
       });
-    }, 1800);
+    }, 1800 / speed);
     return () => clearInterval(timer);
-  }, [playing, steps.length]);
+  }, [playing, steps.length, speed]);
 
-  // Keyboard controls: ArrowLeft / ArrowRight / Space / R (suppressed inside INPUT/TEXTAREA/SELECT/#platform-directory)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -83,7 +93,7 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
     if (semanticZoom === 'server') {
       const zoomNodes = resolveStaggeredLayout([
         { id: 'z-listener', label: 'Listener', sublabel: 'TCP :4000', icon: 'router', wx: 0, wy: 0, surface: 'processing', active: true },
-        { id: 'z-mw', label: 'Router & Middleware', sublabel: 'CORS + Auth', icon: 'middleware', wx: 0, wy: 0, surface: 'supporting' },
+        { id: 'z-mw', label: 'Router & Middleware', sublabel: 'Auth + Schema', icon: 'middleware', wx: 0, wy: 0, surface: 'supporting' },
         { id: 'z-ctrl', label: 'Controller & Service', sublabel: 'Domain Logic', icon: 'server', wx: 0, wy: 0, surface: 'positive' },
         { id: 'z-repo', label: 'Repository', sublabel: 'SQLite ACID', icon: 'database', wx: 0, wy: 0, surface: 'database' },
       ]);
@@ -109,21 +119,22 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
     }
 
     if (isHttpMode) {
-      const arrivalBadge =
-        stepIndex === steps.length - 1
-          ? `200 OK · ${module.liveRequest.path === '/api/health' ? 'healthy' : 'ok'}`
-          : `${method} ${module.liveRequest.path}`;
-      const fixedNodes: IsoSceneNode[] = [
+      const isReturn = stepIndex === steps.length - 1;
+      const arrivalBadge = isReturn
+        ? `${activeMethod === 'POST' ? '201 Created' : '200 OK'} · ${module.acceptanceCheck.slice(0, 18)}`
+        : `${activeMethod} ${module.liveRequest.path}`;
+      const fixedNodes: IsoSceneNodeWithScreen[] = [
         {
           id: 'http-client',
-          label: 'Client',
-          sublabel: 'Browser Laptop',
+          label: 'Browser',
+          sublabel: isReturn ? 'UI Repainted' : 'Origin Client',
           icon: 'laptop',
           wx: -2.15,
           wy: 0.55,
-          surface: stepIndex === 0 || stepIndex === steps.length - 1 ? 'positive' : 'neutral',
-          topPill: stepIndex === 0 || stepIndex === steps.length - 1 ? arrivalBadge : undefined,
-          active: stepIndex === 0 || stepIndex === steps.length - 1,
+          surface: stepIndex === 0 || isReturn ? 'positive' : 'neutral',
+          topPill: stepIndex === 0 || isReturn ? arrivalBadge : undefined,
+          screenText: currentStep.screenPreview?.title ?? (isReturn ? '200 OK JSON' : 'Ready'),
+          active: stepIndex === 0 || isReturn,
         },
         {
           id: 'http-server',
@@ -140,20 +151,19 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
       const fixedEdges: IsoSceneEdge[] = [
         {
           id: 'http-cable',
-          from: stepIndex === steps.length - 1 ? 'http-server' : 'http-client',
-          to: stepIndex === steps.length - 1 ? 'http-client' : 'http-server',
+          from: isReturn ? 'http-server' : 'http-client',
+          to: isReturn ? 'http-client' : 'http-server',
           caption: arrivalBadge,
           status: 'active',
-          kind: stepIndex === steps.length - 1 ? 'response' : 'request',
+          kind: isReturn ? 'response' : 'request',
           elbowWorld: { x: 0.65, y: 0.65, z: 0.06 },
         },
       ];
       return { nodes: fixedNodes, edges: fixedEdges };
     }
 
-    // Multi-actor Staggered Zigzag Topology
     const actorNames = Array.from(new Set(steps.flatMap((s) => [s.actor, s.target])));
-    const rawNodes: IsoSceneNode[] = actorNames.map((name, idx) => {
+    const rawNodes: IsoSceneNodeWithScreen[] = actorNames.map((name, idx) => {
       const lower = name.toLowerCase();
       const icon = lower.includes('dns')
         ? 'dns'
@@ -165,9 +175,13 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
               ? 'cache'
               : lower.includes('queue') || lower.includes('event')
                 ? 'queue'
-                : lower.includes('browser') || lower.includes('client') || lower.includes('application')
-                  ? 'laptop'
-                  : 'server';
+                : lower.includes('test')
+                  ? 'test-runner'
+                  : lower.includes('dom') || lower.includes('css')
+                    ? 'dom-tree'
+                    : lower.includes('browser') || lower.includes('client') || lower.includes('application')
+                      ? 'laptop'
+                      : 'server';
 
       const isActive = currentStep.actor === name || currentStep.target === name;
       return {
@@ -178,13 +192,13 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
         wx: 0,
         wy: 0,
         surface: isActive ? currentStep.stateSurface : 'neutral',
+        screenText: icon === 'laptop' ? currentStep.screenPreview?.title : undefined,
         active: isActive,
         clickable: icon === 'server' || icon === 'database',
       };
     });
 
     const laidOut = resolveStaggeredLayout(rawNodes, 32);
-    const idByName = new Map(laidOut.map((n) => [n.label, n.id]));
     const multiEdges: IsoSceneEdge[] = [];
     for (let i = 0; i < laidOut.length - 1; i++) {
       const from = laidOut[i];
@@ -198,22 +212,14 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
         to: to.id,
         caption: isStepEdge ? currentStep.label : undefined,
         status: isStepEdge ? 'active' : i < stepIndex ? 'completed' : 'pending',
-        kind: 'request',
-      });
-    }
-    if (multiEdges.length === 0 && laidOut.length >= 2) {
-      multiEdges.push({
-        id: 'edge-fallback',
-        from: laidOut[0].id,
-        to: laidOut[1].id,
-        caption: currentStep.label,
-        status: 'active',
-        kind: 'request',
+        kind: currentStep.direction === 'response' ? 'response' : 'request',
       });
     }
 
     return { nodes: laidOut, edges: multiEdges };
-  }, [semanticZoom, isHttpMode, stepIndex, steps, module.liveRequest.path, method, currentStep]);
+  }, [semanticZoom, isHttpMode, stepIndex, steps, module.liveRequest.path, module.acceptanceCheck, activeMethod, currentStep]);
+
+  const nextStep = steps[stepIndex + 1];
 
   return (
     <div className="viz-engine-grid">
@@ -221,6 +227,7 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
         <div className="viz-toolbar">
           <div className="viz-badges">
             <span className="pill">{module.diagramType}</span>
+            <span className="pill pill-mono">Mode: Simulation</span>
             {Object.entries(currentStep.metrics ?? {}).map(([k, v]) => (
               <span key={k} className="pill pill-mono">
                 {k}: {v}
@@ -228,23 +235,36 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
             ))}
           </div>
           <div className="viz-controls">
-            {isHttpMode && (
+            {module.path === 'backend' && (
               <label className="method-select-label">
                 Method:{' '}
                 <select
                   aria-label="HTTP Method"
-                  value={method}
-                  onChange={(e) => setMethod(e.target.value)}
+                  value={activeMethod}
+                  onChange={(e) => setActiveMethod(e.target.value as HttpMethod)}
                   className="select-paper"
                 >
-                  <option value="GET">GET</option>
-                  <option value="POST">POST</option>
-                  <option value="PUT">PUT</option>
-                  <option value="PATCH">PATCH</option>
-                  <option value="DELETE">DELETE</option>
+                  {module.supportedMethods.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}
+            <select
+              aria-label="Playback speed"
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value) as 0.5 | 1 | 2)}
+              className="select-paper"
+            >
+              <option value={0.5}>0.5x</option>
+              <option value={1}>1x</option>
+              <option value={2}>2x</option>
+            </select>
+            <button type="button" className="btn-paper" onClick={() => setStepIndex(0)}>
+              Replay
+            </button>
             <button type="button" className="btn-paper" onClick={() => setPlaying((p) => !p)}>
               {playing ? 'Pause' : 'Play'}
             </button>
@@ -257,12 +277,14 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
           ariaLabel={`${module.title} step ${stepIndex + 1} diagram`}
           description={currentStep.detail}
           reducedMotion={state.reducedMotion}
+          playbackSpeed={speed}
           semanticZoomParentLabel={semanticZoom ? module.title : null}
           onExitSemanticZoom={() => setSemanticZoom(null)}
           onNodeClick={(node) => {
             if (node.icon === 'database') setSemanticZoom('database');
             else if (node.icon === 'server') setSemanticZoom('server');
           }}
+          linearFallbackSteps={steps.map((s) => ({ label: s.label, detail: s.detail }))}
         />
 
         {isHttpMode && !semanticZoom && (
@@ -288,6 +310,13 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
         <h3 className="inspector-title">{currentStep.label}</h3>
         <p className="inspector-detail">{currentStep.detail}</p>
 
+        {currentStep.screenPreview && (
+          <div className="callout-box callout-positive">
+            <strong>BROWSER / OUTPUT PREVIEW:</strong>
+            <pre className="code-block" style={{ marginTop: '6px' }}>{currentStep.screenPreview.content}</pre>
+          </div>
+        )}
+
         {currentStep.whyItMatters && (
           <div className="callout-box callout-supporting">
             <strong>WHY IT MATTERS:</strong> {currentStep.whyItMatters}
@@ -312,7 +341,7 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
             disabled={stepIndex === 0}
             onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
           >
-            |&lt; Back
+            Back
           </button>
           <button
             type="button"
@@ -320,7 +349,7 @@ export function VisualizationEngine({ module }: { module: CurriculumModule }) {
             disabled={stepIndex >= steps.length - 1}
             onClick={() => setStepIndex((i) => Math.min(steps.length - 1, i + 1))}
           >
-            Next &gt;|
+            {nextStep ? `Next: ${nextStep.label.slice(0, 22)}` : 'Completed'}
           </button>
         </div>
       </aside>

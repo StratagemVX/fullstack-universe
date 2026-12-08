@@ -1,45 +1,52 @@
 export interface DirectoryDestination {
   href: string;
   title: string;
-  group: 'Curriculum' | 'Interactive Labs' | 'Specialized Labs' | 'Reference & Learner';
+  group: 'Learning Paths' | 'Practice & Labs' | 'Projects & Progress' | 'Reference & Credits';
   description: string;
 }
 
 export const DIRECTORY_DESTINATIONS: DirectoryDestination[] = [
-  // Curriculum (5)
-  { href: '/', title: 'Guided 2.5D Request Lesson', group: 'Curriculum', description: 'Interactive 10-step API request & scaling showcase.' },
-  { href: '/roadmap', title: '12-Level Roadmap', group: 'Curriculum', description: 'Zero-to-Mastery progression across L1–L12.' },
-  { href: '/modules', title: 'All 120 Modules', group: 'Curriculum', description: 'Complete searchable index of 120 API engineering modules.' },
-  { href: '/rest-mastery', title: 'REST Mastery Track', group: 'Curriculum', description: 'HTTP semantics, ETags, idempotency, and RFC 9457.' },
-  { href: '/projects', title: '12 Capstone Projects', group: 'Curriculum', description: 'Production system blueprints, contracts, and rubrics.' },
+  // Learning Paths
+  { href: '/', title: 'Home · Robotics Workshop', group: 'Learning Paths', description: 'Send your first request and trace every layer.' },
+  { href: '/frontend', title: 'Frontend Path (120 Modules)', group: 'Learning Paths', description: 'F01–F12: HTML, CSS, JS, React, State, A11y & Testing.' },
+  { href: '/backend', title: 'Backend Path (120 Modules)', group: 'Learning Paths', description: 'B01–B12: HTTP, SQL, AuthZ, Protocols & Ops.' },
+  { href: '/fullstack', title: 'Full-Stack Integrated Lab', group: 'Learning Paths', description: 'Follow both sides of one trace end-to-end.' },
+  { href: '/roadmap', title: '24-Track Roadmap', group: 'Learning Paths', description: 'Complete Frontend + Backend progression sequence.' },
+  { href: '/modules', title: 'All 240 Modules', group: 'Learning Paths', description: 'Filterable catalog across F01–F12 and B01–B12.' },
+  { href: '/rest-mastery', title: 'REST Mastery Specialization', group: 'Learning Paths', description: 'HTTP semantics, ETags, idempotency, and RFC 9457.' },
 
-  // Interactive Labs (8)
-  { href: '/playground', title: 'API Playground', group: 'Interactive Labs', description: 'Execute live requests against the educational sandbox.' },
-  { href: '/visual-lab', title: 'Visual Lab (17 Families)', group: 'Interactive Labs', description: 'Explore all 17 collision-free 2.5D isometric diagram families.' },
-  { href: '/2.5d-world', title: '2.5D Architecture World (7 Layers)', group: 'Interactive Labs', description: 'Interactive 7-layer isometric architecture explorer.' },
-  { href: '/database-explorer', title: 'Database Explorer', group: 'Interactive Labs', description: 'Inspect SQLite tables, foreign keys, and ACID state.' },
-  { href: '/coding-lab', title: 'Coding Lab (Isolated VM)', group: 'Interactive Labs', description: 'Run JavaScript snippets in a 500ms-timeout node:vm sandbox.' },
-  { href: '/command-lab', title: 'Command Lab (Safe cURL)', group: 'Interactive Labs', description: 'Execute approved HTTP cURL commands against the sandbox.' },
-  { href: '/architecture-builder', title: 'Architecture Builder', group: 'Interactive Labs', description: 'Compose multi-node API topologies with collision layout.' },
-  { href: '/debugging', title: 'Debugging Lab', group: 'Interactive Labs', description: 'Diagnose 412, 409, 422, and 504 RFC 9457 failure scenarios.' },
+  // Practice & Labs
+  { href: '/playground', title: 'API Playground', group: 'Practice & Labs', description: 'Typed request builder against approved fixtures.' },
+  { href: '/visual-lab', title: 'Visual Lab (37 Scene Families)', group: 'Practice & Labs', description: 'Frontend, API, Testing, and Security 2.5D scenes.' },
+  { href: '/2.5d-world', title: '2.5D Architecture World', group: 'Practice & Labs', description: '7-layer semantic zoom architecture explorer.' },
+  { href: '/labs/frontend', title: 'Frontend Interactive Labs', group: 'Practice & Labs', description: 'DOM, CSS box model, Flexbox/Grid & Event Loop.' },
+  { href: '/labs/backend', title: 'Backend Interactive Labs', group: 'Practice & Labs', description: 'Routing, SQL transactions, Cache & Queues.' },
+  { href: '/labs/testing', title: 'Testing Universe (Arrange–Act–Assert)', group: 'Practice & Labs', description: 'Run FE/BE assertions and inspect pass/fail evidence.' },
+  { href: '/labs/security', title: 'Security & OWASP Lab', group: 'Practice & Labs', description: '6-frame trust-boundary and defensive control scenes.' },
+  { href: '/database-explorer', title: 'Database Explorer', group: 'Practice & Labs', description: 'Table view and before/after transaction diffs.' },
+  { href: '/coding-lab', title: 'Controlled Exercise Evaluator', group: 'Practice & Labs', description: 'Predefined safe exercises with expected vs actual checks.' },
+  { href: '/command-lab', title: 'Command Lab (Safe cURL)', group: 'Practice & Labs', description: 'Restricted HTTP request & Git/test simulation.' },
+  { href: '/architecture-builder', title: 'Architecture Builder', group: 'Practice & Labs', description: 'Compose topologies and compare cache/worker impact.' },
+  { href: '/debugging', title: 'Debugging Lab', group: 'Practice & Labs', description: 'Symptom → trace → diagnosis → fix → passing test.' },
+  { href: '/architecture-explorer', title: 'Architecture Explorer', group: 'Practice & Labs', description: 'Compare REST, GraphQL, gRPC, and event-driven designs.' },
+  { href: '/labs/graphql', title: 'GraphQL Lab', group: 'Practice & Labs', description: 'Field selection, resolvers, and partial errors.' },
+  { href: '/labs/grpc', title: 'gRPC & Connect Lab', group: 'Practice & Labs', description: 'Unary Connect JSON/Protobuf inspection.' },
+  { href: '/labs/websocket', title: 'WebSocket Lab', group: 'Practice & Labs', description: 'RFC 6455 lifecycle, 1006, and replay mode.' },
+  { href: '/labs/webhooks', title: 'Webhooks Lab', group: 'Practice & Labs', description: 'HMAC-SHA256 signing, verification, and deduplication.' },
+  { href: '/labs/auth', title: 'Auth & Session Lab', group: 'Practice & Labs', description: 'Who are you? Login, cookies, tokens, and expiry.' },
+  { href: '/labs/monitoring', title: 'Monitoring & Metrics Lab', group: 'Practice & Labs', description: 'Correlate browser, API, and DB spans.' },
 
-  // Specialized Labs (8)
-  { href: '/architecture-explorer', title: 'Architecture Explorer', group: 'Specialized Labs', description: 'Compare REST, GraphQL, gRPC, and event-driven tradeoffs.' },
-  { href: '/labs/graphql', title: 'GraphQL Lab', group: 'Specialized Labs', description: 'Run GraphQL queries, aliases, and field selections.' },
-  { href: '/labs/grpc', title: 'gRPC & Connect Lab', group: 'Specialized Labs', description: 'Inspect .proto contracts and invoke Connect JSON/gRPC.' },
-  { href: '/labs/websocket', title: 'WebSocket Lab', group: 'Specialized Labs', description: 'Test RFC 6455 WS /ws frames and close code 1006 behavior.' },
-  { href: '/labs/webhooks', title: 'Webhooks Lab', group: 'Specialized Labs', description: 'Dispatch and verify HMAC-SHA256 signed webhook deliveries.' },
-  { href: '/labs/auth', title: 'Auth & JWT Lab', group: 'Specialized Labs', description: 'Test scrypt login, HS256 JWTs, and refresh token rotation.' },
-  { href: '/labs/security', title: 'Security & OWASP Lab', group: 'Specialized Labs', description: 'Verify SSRF 403 allowlists, RBAC 401/403, and VM isolation.' },
-  { href: '/labs/monitoring', title: 'Monitoring & Metrics Lab', group: 'Specialized Labs', description: 'Observe p50/p95/p99 latency and golden signals.' },
+  // Projects & Progress
+  { href: '/projects', title: '24 Track Capstones', group: 'Projects & Progress', description: 'Rubric-backed Frontend & Backend capstones.' },
+  { href: '/progress', title: 'Learner Progress', group: 'Projects & Progress', description: 'Visited, practiced, verified, and mastered counts.' },
+  { href: '/bookmarks', title: 'Bookmarks', group: 'Projects & Progress', description: 'Saved lessons with step restoration.' },
+  { href: '/notes', title: 'Study Notes', group: 'Projects & Progress', description: 'Lesson-anchored notes with JSON export.' },
 
-  // Reference & Learner (8)
-  { href: '/encyclopedia', title: 'API Encyclopedia', group: 'Reference & Learner', description: 'Deep-dive reference articles on RFCs and standards.' },
-  { href: '/glossary', title: 'Glossary', group: 'Reference & Learner', description: 'Searchable definitions of core API engineering terms.' },
-  { href: '/interview-prep', title: 'Interview Prep (120 Questions)', group: 'Reference & Learner', description: '120 staff-grade API interview questions (40/page).' },
-  { href: '/progress', title: 'Learner Progress', group: 'Reference & Learner', description: 'Track completed modules, exercises, and quiz scores.' },
-  { href: '/bookmarks', title: 'Bookmarks', group: 'Reference & Learner', description: 'Quick access to saved modules and labs.' },
-  { href: '/notes', title: 'Study Notes', group: 'Reference & Learner', description: 'Personal markdown/text notes persisted locally.' },
-  { href: '/docs', title: 'Platform Docs & OpenAPI', group: 'Reference & Learner', description: 'OpenAPI 3.1, AsyncAPI 3.0, and deployment guides.' },
-  { href: '/settings', title: 'Settings & Accessibility', group: 'Reference & Learner', description: 'Configure learning depth mode and reduced motion.' },
+  // Reference & Credits
+  { href: '/encyclopedia', title: 'Encyclopedia', group: 'Reference & Credits', description: 'Browser, HTTP, testing, security & delivery guides.' },
+  { href: '/glossary', title: 'Glossary', group: 'Reference & Credits', description: 'Beginner-friendly terms with examples & timing.' },
+  { href: '/interview-prep', title: 'Interview Prep (240 Questions)', group: 'Reference & Credits', description: 'Explain → Debug → Design interview questions.' },
+  { href: '/docs', title: 'Docs & Contracts', group: 'Reference & Credits', description: 'OpenAPI, AsyncAPI, and capability matrix.' },
+  { href: '/settings', title: 'Settings & Accessibility', group: 'Reference & Credits', description: 'Depth mode, reduced motion, and contrast.' },
+  { href: '/credits', title: 'Credits & Attribution', group: 'Reference & Credits', description: 'Creator handle and Designed to Scale reference credit.' },
 ];

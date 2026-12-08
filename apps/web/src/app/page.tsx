@@ -1,6 +1,6 @@
 import React from 'react';
-import { ShowcaseWebsiteRequest } from '@/components/ShowcaseWebsiteRequest';
+import { WorkshopFullstackShowcase } from '@/components/WorkshopFullstackShowcase';
 
 export default function HomePage() {
-  return <ShowcaseWebsiteRequest />;
+  return <WorkshopFullstackShowcase />;
 }

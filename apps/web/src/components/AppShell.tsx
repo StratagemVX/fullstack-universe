@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Menu, Search, X } from 'lucide-react';
+import { BookOpen, Menu, Search, Settings, X } from 'lucide-react';
+import { CURRICULUM_MANIFEST } from '@api-universe/curriculum';
 import { DIRECTORY_DESTINATIONS } from '@/lib/directory';
 import { useLearner } from './LearnerProvider';
 
@@ -86,34 +87,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <Link href="/" className="brand-link">
             <BookOpen size={16} />
-            <span>API Universe</span>
+            <span>Fullstack Universe</span>
           </Link>
         </div>
 
         <nav className="nav-center" aria-label="Primary Navigation">
-          <Link href="/" className={`nav-tab ${pathname === '/' ? 'is-active' : ''}`}>
-            Lesson
+          <Link href="/frontend" className={`nav-tab ${pathname?.startsWith('/frontend') ? 'is-active' : ''}`}>
+            Frontend
           </Link>
-          <Link href="/modules" className={`nav-tab ${pathname?.startsWith('/modules') ? 'is-active' : ''}`}>
-            120 Modules
+          <Link href="/backend" className={`nav-tab ${pathname?.startsWith('/backend') ? 'is-active' : ''}`}>
+            Backend
           </Link>
-          <Link href="/visual-lab" className={`nav-tab ${pathname === '/visual-lab' ? 'is-active' : ''}`}>
-            Diagram lessons
+          <Link href="/fullstack" className={`nav-tab ${pathname === '/fullstack' ? 'is-active' : ''}`}>
+            Full-Stack Lab
           </Link>
-          <Link href="/2.5d-world" className={`nav-tab ${pathname === '/2.5d-world' ? 'is-active' : ''}`}>
-            Architecture layers
+          <Link href="/labs/testing" className={`nav-tab ${pathname === '/labs/testing' ? 'is-active' : ''}`}>
+            Testing
           </Link>
-          <Link href="/playground" className={`nav-tab ${pathname === '/playground' ? 'is-active' : ''}`}>
-            API Playground
+          <Link href="/labs/security" className={`nav-tab ${pathname === '/labs/security' ? 'is-active' : ''}`}>
+            Security
           </Link>
         </nav>
 
         <div className="nav-right">
-          <Link href="/progress" className="pill pill-progress">
-            {state.completedModules.length}/120 Done
+          <Link href="/progress" className="pill pill-progress" title="Verified Progress">
+            {state.completedModules.length}/{CURRICULUM_MANIFEST.totalModules} Verified
           </Link>
-          <Link href="/settings" className="pill">
-            @the.suryaputraa
+          <Link href="/settings" className="pill" aria-label="Settings and Accessibility" title="Settings">
+            <Settings size={14} style={{ marginRight: '4px' }} />
+            <span>Settings</span>
+          </Link>
+          <Link href="/credits" className="pill" aria-label="Creator Credits">
+            @the.suryaptraa
           </Link>
         </div>
       </header>
@@ -137,13 +142,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search 29 destinations (modules, labs, encyclopedia...)"
+                  placeholder={`Search ${DIRECTORY_DESTINATIONS.length} destinations...`}
                   className="directory-search-input"
                   aria-label="Search platform directory"
                 />
               </div>
               <span className="pill pill-mono" data-testid="directory-match-count">
-                {filtered.length} of 29 matches
+                {filtered.length} of {DIRECTORY_DESTINATIONS.length} matches
               </span>
               <button
                 type="button"
@@ -186,6 +191,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="app-content">{children}</div>
+
+      <footer className="app-footer">
+        <div>
+          <strong>Fullstack Universe</strong> · {CURRICULUM_MANIFEST.totalModules} Modules ({CURRICULUM_MANIFEST.frontendModules} Frontend + {CURRICULUM_MANIFEST.backendModules} Backend) · {CURRICULUM_MANIFEST.totalExercises} Exercises · {CURRICULUM_MANIFEST.capstones} Capstones
+        </div>
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link href="/credits" style={{ textDecoration: 'underline' }}>
+            Credits
+          </Link>
+          <span>
+            Interactive lesson design inspired by{' '}
+            <a href="https://designed-to-scale.vercel.app/" target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+              Designed to Scale
+            </a>
+            , by Dilum Sanjaya (@DilumSanjaya).
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

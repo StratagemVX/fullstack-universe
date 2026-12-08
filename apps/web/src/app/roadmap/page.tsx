@@ -5,25 +5,23 @@ import { CURRICULUM_LEVELS, getModulesByLevel } from '@api-universe/curriculum';
 export default function RoadmapPage() {
   return (
     <div>
-      <h1 className="editorial-h1">12-Level API Engineering Roadmap</h1>
+      <h1 className="editorial-h1">24-Track Fullstack Engineering Roadmap</h1>
       <p className="subtitle-text">
-        Zero-to-Mastery progression across 120 modules, 240+ validated exercises, and 12 production capstones.
+        12 Frontend tracks (F01–F12, 120 modules) + 12 Backend tracks (B01–B12, 120 modules) = 240 modules, 480+ graded exercises, and 24 capstones.
       </p>
 
       <div className="cards-grid">
         {CURRICULUM_LEVELS.map((level) => {
           const modules = getModulesByLevel(level.id);
           return (
-            <section key={level.id} className="paper-card">
+            <section key={level.code} className="paper-card">
               <div className="pill-row">
                 <span className="pill pill-mono">{level.code}</span>
+                <span className="pill">{level.path}</span>
                 <span className="pill">{level.difficulty}</span>
-                <span className="pill">
-                  Modules {level.moduleRange[0]}–{level.moduleRange[1]}
-                </span>
               </div>
               <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>{level.title}</h2>
-              <p className="subtitle-text">{level.summary}</p>
+              <p className="subtitle-text">{level.outcome}</p>
               <div className="pill-row">
                 {level.coreTopics.slice(0, 4).map((t) => (
                   <span key={t} className="pill">
@@ -32,7 +30,7 @@ export default function RoadmapPage() {
                 ))}
               </div>
               {modules[0] && (
-                <Link href={`/modules/${modules[0].slug}`} className="btn-paper btn-positive">
+                <Link href={`/${level.path}/${modules[0].slug}`} className="btn-paper btn-positive">
                   Start {level.code} →
                 </Link>
               )}

@@ -179,19 +179,58 @@ test('5. GraphQL, gRPC, SOAP, JSON-RPC, SSRF Guard 403, and Isolated VM Lab', as
     });
     assert.equal(ssrf.status, 403);
 
-    const vmSafe = await fetch(`${baseUrl}/api/v1/lab/execute`, {
+    const vmDisabled = await fetch(`${baseUrl}/api/v1/lab/execute`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: 'return 2 + 2;' }),
-    }).then(asJson);
-    assert.equal(vmSafe.ok, true);
-    assert.equal(vmSafe.result, 4);
+    });
+    assert.equal(vmDisabled.status, 403);
 
-    const vmBlocked = await fetch(`${baseUrl}/api/v1/lab/execute`, {
+    const evalPass = await fetch(`${baseUrl}/api/v1/lab/evaluate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: 'return process.env;' }),
+      body: JSON.stringify({ exerciseId: 'seat-decrement', answer: 'seats_left >= 1' }),
+    }).then(asJson);
+    assert.equal(evalPass.ok, true);
+
+    // Workshop reservation: expired (401), unauthorized (403), reserve (201, seats 1->0), replay (201), conflict (409)
+    const expired = await fetch(`${baseUrl}/api/v1/workshops/robotics/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ demoRole: 'expired' }),
     });
-    assert.equal(vmBlocked.status, 403);
+    assert.equal(expired.status, 401);
+
+    const forbidden = await fetch(`${baseUrl}/api/v1/workshops/robotics/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ demoRole: 'unauthorized' }),
+    });
+    assert.equal(forbidden.status, 403);
+
+    const wsKey = 'ws-reserve-001';
+    const reserved = await fetch(`${baseUrl}/api/v1/workshops/robotics/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': wsKey },
+      body: JSON.stringify({ demoRole: 'student', learnerLabel: 'student-demo' }),
+    });
+    assert.equal(reserved.status, 201);
+    const reservedBody = await asJson(reserved);
+    assert.equal(reservedBody.seatsLeft, 0);
+
+    const replayed = await fetch(`${baseUrl}/api/v1/workshops/robotics/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': wsKey },
+      body: JSON.stringify({ demoRole: 'student', learnerLabel: 'student-demo' }),
+    });
+    assert.equal(replayed.status, 201);
+    assert.equal(replayed.headers.get('idempotency-replayed'), 'true');
+
+    const conflict = await fetch(`${baseUrl}/api/v1/workshops/robotics/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ demoRole: 'student', learnerLabel: 'student-2' }),
+    });
+    assert.equal(conflict.status, 409);
   });
 });
