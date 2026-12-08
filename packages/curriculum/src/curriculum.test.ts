@@ -28,14 +28,27 @@ test('1. manifest contains 24 tracks (12 frontend + 12 backend) and 240 unique m
   assert.equal(legacyIntro.id, 'B01.01');
 });
 
-test('2. manifest contains 480+ graded exercises (2 per module) and 37 scene families', () => {
+test('2. manifest contains 480+ graded exercises, non-health frontend tasks, rotated answers, and 37 scene families', () => {
   const totalExercises = getTotalExerciseCount();
   assert.ok(totalExercises >= 480, `Expected >= 480 exercises, got ${totalExercises}`);
+
+  const seenIndices = new Set<number>();
   for (const mod of CURRICULUM_MODULES) {
     assert.ok(mod.exercises.length >= 2, `Module ${mod.id} must have >= 2 exercises`);
     assert.ok(mod.quiz.length >= 1, `Module ${mod.id} must have >= 1 topic-specific quiz`);
     assert.ok(mod.stepsByMethod[mod.liveRequest.method]?.length, `Module ${mod.id} missing steps for default method`);
+    const pred = mod.exercises[0];
+    const exec = mod.exercises[1];
+    assert.equal(pred.mode, 'prediction');
+    assert.equal(exec.mode, 'execution');
+    if (typeof pred.validation.expectedChoiceIndex === 'number') {
+      seenIndices.add(pred.validation.expectedChoiceIndex);
+    }
+    if (mod.path === 'frontend') {
+      assert.notEqual(exec.endpoint, '/api/health', `Frontend module ${mod.id} must not use /api/health`);
+    }
   }
+  assert.ok(seenIndices.size >= 3, 'Prediction correctIndex must vary across modules');
   assert.equal(DIAGRAM_FAMILIES.length, 37);
 });
 

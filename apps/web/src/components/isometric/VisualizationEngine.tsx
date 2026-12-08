@@ -12,16 +12,19 @@ const INTERNAL_STAGES = ['1. Route Match', '2. Validate', '3. Handler', '4. Seri
 
 export function VisualizationEngine({
   module,
+  depth = 'beginner',
   selectedMethod,
   onMethodChange,
 }: {
   module: CurriculumModule;
+  depth?: 'beginner' | 'developer' | 'architect';
   selectedMethod?: HttpMethod;
   onMethodChange?: (m: HttpMethod) => void;
 }) {
   const { state, syncSession } = useLearner();
   const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [replayKey, setReplayKey] = useState(0);
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
   const [internalMethod, setInternalMethod] = useState<HttpMethod>(module.liveRequest.method);
   const [semanticZoom, setSemanticZoom] = useState<'server' | 'database' | null>(null);
@@ -187,7 +190,7 @@ export function VisualizationEngine({
       return {
         id: `actor-${idx}`,
         label: name,
-        sublabel: isActive ? currentStep.operation : undefined,
+        sublabel: isActive && depth !== 'beginner' ? currentStep.operation : undefined,
         icon,
         wx: 0,
         wy: 0,
@@ -262,8 +265,11 @@ export function VisualizationEngine({
               <option value={1}>1x</option>
               <option value={2}>2x</option>
             </select>
+            <button type="button" className="btn-paper" onClick={() => setReplayKey((k) => k + 1)}>
+              Replay step
+            </button>
             <button type="button" className="btn-paper" onClick={() => setStepIndex(0)}>
-              Replay
+              Restart lesson
             </button>
             <button type="button" className="btn-paper" onClick={() => setPlaying((p) => !p)}>
               {playing ? 'Pause' : 'Play'}
@@ -272,6 +278,7 @@ export function VisualizationEngine({
         </div>
 
         <IsometricScene
+          key={replayKey}
           nodes={nodes}
           edges={edges}
           ariaLabel={`${module.title} step ${stepIndex + 1} diagram`}
@@ -304,7 +311,9 @@ export function VisualizationEngine({
           <span className="pill pill-mono">
             STEP {stepIndex + 1} / {steps.length}
           </span>
-          {currentStep.operation && <span className="pill pill-mono">{currentStep.operation}</span>}
+          {currentStep.operation && depth !== 'beginner' && (
+            <span className="pill pill-mono">{currentStep.operation}</span>
+          )}
         </div>
 
         <h3 className="inspector-title">{currentStep.label}</h3>

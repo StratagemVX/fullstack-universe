@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { resolveExistingCollisions } from './isometric/DiagramLayoutEngine';
 import { IsometricScene, type IsoSceneEdge, type IsoSceneNodeWithScreen } from './isometric/IsometricScene';
@@ -17,7 +17,6 @@ interface WorkshopStep {
   why: string;
   howToInspect: string;
   screenText: string;
-  browserHtml: string;
   requestsSent: number;
   seatsLeft: number;
   nodes: IsoSceneNodeWithScreen[];
@@ -33,9 +32,8 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     whoActed: 'Browser (Document Navigation)',
     whatChanged: ['+ Cached DNS reused', '+ HTML parsed -> DOM + CSSOM -> Paint', '+ Displays "Robotics workshop · 1 seat left"'],
     why: 'Initial document navigation renders the workshop UI before any API mutation occurs. Existing TLS/DNS connections are reused rather than renegotiated on every click.',
-    howToInspect: 'Notice Requests Sent = 0 API mutations and the Browser screen shows 1 seat left.',
+    howToInspect: 'Notice Workshop API Requests = 0 and the card shows 1 seat left.',
     screenText: '1 seat left',
-    browserHtml: 'Robotics workshop · 1 seat left\n[Reserve seat]',
     requestsSent: 0,
     seatsLeft: 1,
     nodes: [
@@ -49,17 +47,16 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     stepNumber: 2,
     shortLabel: 'Local UI',
     phase: 'FRONTEND',
-    title: '2. Try a Local Change (Details Toggle)',
+    title: '2. Try a Local Change (Show Details)',
     whoActed: 'Browser DOM Event Handler',
-    whatChanged: ['+ Details panel toggled open', '+ aria-expanded="true"', '+ Network request counter stays 0'],
+    whatChanged: ['+ Room 204 details toggled open', '+ aria-expanded="true"', '+ Workshop API request count stays 0'],
     why: 'Frontend state changes run locally in the browser without crossing the network boundary.',
-    howToInspect: 'Verify Requests Sent remains 0 while the DOM details panel visibly updates.',
-    screenText: 'Details open',
-    browserHtml: 'Robotics workshop · 1 seat left\nDetails: Room 204 · Lab Kit included\n[Reserve seat]',
+    howToInspect: 'Predict whether "Show details" contacts the server, then click it on the card.',
+    screenText: 'Room 204',
     requestsSent: 0,
     seatsLeft: 1,
     nodes: [
-      { id: 'ws-browser', label: 'Browser', sublabel: 'Local DOM State', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'positive', screenText: 'Details open', active: true },
+      { id: 'ws-browser', label: 'Browser', sublabel: 'Local DOM State', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'positive', screenText: 'Room 204', active: true },
       { id: 'ws-api', label: 'API Service', sublabel: '0 requests', icon: 'server', wx: 0.5, wy: -0.9, surface: 'neutral', clickable: true },
       { id: 'ws-db', label: 'Database', sublabel: 'seats_left: 1', icon: 'database', wx: 2.0, wy: 0.6, surface: 'database', clickable: true },
     ],
@@ -69,13 +66,12 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     stepNumber: 3,
     shortLabel: 'Submit',
     phase: 'FRONTEND',
-    title: '3. Click Reserve (Pending + Guard)',
+    title: '3. Click Reserve Seat (Pending + Guard)',
     whoActed: 'Browser Form Handler',
-    whatChanged: ['+ Button disabled to prevent double submit', '+ UI shows "Reserving..."', '+ Idempotency-Key generated: ws-reserve-001'],
+    whatChanged: ['+ Button disabled to prevent double submit', '+ UI shows "Reserving..."', '+ Idempotency-Key prepared: ws-reserve-001'],
     why: 'Client-side validation and pending state prevent accidental double-clicks before I/O starts.',
-    howToInspect: 'Check that the button is locked while the request is prepared.',
+    howToInspect: 'Notice the button locks while the POST is prepared.',
     screenText: 'Reserving...',
-    browserHtml: 'Robotics workshop · 1 seat left\nStatus: Pending...\n[Reserving... (disabled)]',
     requestsSent: 1,
     seatsLeft: 1,
     nodes: [
@@ -91,11 +87,10 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     phase: 'NETWORK',
     title: '4. Cross the Boundary (POST)',
     whoActed: 'fetch() Same-Origin Transport',
-    whatChanged: ['+ POST /api/v1/workshops/robotics/reserve', '+ Headers: X-Request-Id, Idempotency-Key (redacted auth)', '+ Same-origin baseline (no CORS preflight needed)'],
+    whatChanged: ['+ POST /api/v1/workshops/robotics/reserve', '+ Request count increments to 1', '+ Headers: X-Request-Id, Idempotency-Key'],
     why: 'Crossing the network boundary carries explicit intent, correlation ID, and idempotency key.',
     howToInspect: 'Note that Request ID (per attempt) is distinct from Idempotency-Key (per logical reservation).',
     screenText: 'POST /reserve',
-    browserHtml: 'POST /api/v1/workshops/robotics/reserve\nIdempotency-Key: ws-reserve-001',
     requestsSent: 1,
     seatsLeft: 1,
     nodes: [
@@ -109,17 +104,16 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     stepNumber: 5,
     shortLabel: 'AuthZ Gate',
     phase: 'AUTHZ',
-    title: '5. Identify & Authorize',
+    title: '5. Who Are You? & May You Reserve?',
     whoActed: 'Server Router & Policy Gate',
-    whatChanged: ['+ Principal: student-demo (explicit demo identity)', '+ Permission: workshop:reserve -> ALLOW', '+ Input schema validated on server'],
-    why: 'Client validation is UX only; the server always re-authenticates and re-authorizes before writing.',
-    howToInspect: 'Try Expired (401) or Unauthorized (403) in Step 9 to see how different gates fail.',
+    whatChanged: ['+ Step 5a: Identity check (Who are you?) -> student-demo', '+ Step 5b: Permission check (May you reserve?) -> ALLOW', '+ Denied identities stop here with 0 DB writes'],
+    why: 'Client validation is UX only; the server always checks identity (401) before permission (403).',
+    howToInspect: 'Switch the demo identity on the card to Signed-out (401) or Ineligible (403) and click Reserve.',
     screenText: 'AuthZ: ALLOW',
-    browserHtml: 'Waiting for server decision...\nPrincipal: student-demo -> ALLOW',
     requestsSent: 1,
     seatsLeft: 1,
     nodes: [
-      { id: 'ws-browser', label: 'Browser', sublabel: 'Waiting', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'neutral', screenText: 'Waiting...' },
+      { id: 'ws-browser', label: 'Browser', sublabel: 'Pending', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'neutral', screenText: 'Pending...' },
       { id: 'ws-api', label: 'API Service', sublabel: 'AuthN + AuthZ OK', icon: 'lock', wx: 0.5, wy: -0.9, surface: 'supporting', active: true, clickable: true },
       { id: 'ws-db', label: 'Database', sublabel: 'seats_left: 1', icon: 'database', wx: 2.0, wy: 0.6, surface: 'database', clickable: true },
     ],
@@ -131,15 +125,14 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     phase: 'DATABASE',
     title: '6. Atomic Database Commit (1 → 0)',
     whoActed: 'SQLite Transaction (BEGIN IMMEDIATE)',
-    whatChanged: ['+ UPDATE workshops SET seats_left = seats_left - 1 WHERE seats_left >= 1', '+ Before: 1 seat left -> After: 0 seats left', '+ Reservation row inserted atomically'],
+    whatChanged: ['+ UPDATE workshops SET seats_left = seats_left - 1 WHERE seats_left >= 1', '+ Before: 1 seat left -> After: 0 seats left', '+ Browser stays pending until response arrives!'],
     why: 'Atomic conditional SQL prevents two competing learners from reserving the same last seat.',
-    howToInspect: 'Notice seats_left transitions from 1 to 0 inside one ACID transaction.',
-    screenText: 'Committing...',
-    browserHtml: 'Server committing transaction...\nseats_left: 1 -> 0',
+    howToInspect: 'Notice the Database says 0 seats left while the Browser is still pending.',
+    screenText: 'Pending...',
     requestsSent: 1,
     seatsLeft: 0,
     nodes: [
-      { id: 'ws-browser', label: 'Browser', sublabel: 'Waiting', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'neutral', screenText: 'Waiting...' },
+      { id: 'ws-browser', label: 'Browser', sublabel: 'Still Pending', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'processing', screenText: 'Pending...' },
       { id: 'ws-api', label: 'API Service', sublabel: 'Transaction', icon: 'server', wx: 0.5, wy: -0.9, surface: 'processing', clickable: true },
       { id: 'ws-db', label: 'Database', sublabel: 'seats_left: 0', icon: 'database', wx: 2.0, wy: 0.6, surface: 'database', active: true, clickable: true },
     ],
@@ -155,7 +148,6 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     why: '201 Created confirms durable resource creation and carries the server-assigned reservationId.',
     howToInspect: 'Observe the green response arrow returning from API Service to Browser.',
     screenText: '201 Created',
-    browserHtml: 'HTTP 201 Created\n{ "status": "Seat reserved", "seatsLeft": 0 }',
     requestsSent: 1,
     seatsLeft: 0,
     nodes: [
@@ -173,9 +165,8 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
     whoActed: 'React State & DOM Commit',
     whatChanged: ['+ response.ok verified (fetch resolves on 4xx/5xx!)', '+ DOM repainted: "Seat reserved" + reservationId', '+ Accessible status live-region announced'],
     why: 'fetch() does not reject on HTTP 409 or 401—your frontend must explicitly check response.ok before painting success.',
-    howToInspect: 'Look at the Browser screen illustration: it now visibly displays "Seat reserved".',
+    howToInspect: 'The Browser card now displays "Seat reserved" and the returned reservation ID.',
     screenText: 'Seat reserved',
-    browserHtml: 'Robotics workshop · 0 seats left\n✓ Seat reserved (ID: res_demo_01)',
     requestsSent: 1,
     seatsLeft: 0,
     nodes: [
@@ -187,39 +178,37 @@ const WORKSHOP_STEPS: WorkshopStep[] = [
   },
   {
     stepNumber: 9,
-    shortLabel: 'Recover',
-    phase: 'AUTHZ',
-    title: '9. Recover from Failure Fixtures',
-    whoActed: 'Policy Gate / Database Constraint',
-    whatChanged: ['+ Expired session -> 401 (no DB write)', '+ Insufficient permission -> 403 (no DB write)', '+ Second student -> 409 Last-seat conflict (count stays 0)'],
-    why: 'Failure paths must stop at the exact responsible boundary without corrupting stored state.',
-    howToInspect: 'Use the Live Workshop Runner below to trigger 401, 403, and 409 and reset cleanly.',
+    shortLabel: 'Conflict 409',
+    phase: 'DATABASE',
+    title: '9. Last-Seat Conflict vs Auth Denial',
+    whoActed: 'Database Availability Guard',
+    whatChanged: ['+ Second eligible student tries to reserve', '+ Passes AuthN & AuthZ, stops at availability check (409)', '+ Distinct from 401/403 identity/permission gates'],
+    why: 'A last-seat conflict stops at the database availability guard, whereas expired or ineligible users stop earlier at the policy gate.',
+    howToInspect: 'After reserving once, click "Try 2nd Eligible Student" on the card to observe 409.',
     screenText: '409 Conflict',
-    browserHtml: 'Failure Fixture: 409 Last-seat conflict\nDatabase unchanged. Retry with Reset.',
     requestsSent: 2,
     seatsLeft: 0,
     nodes: [
-      { id: 'ws-browser', label: 'Browser', sublabel: 'Error Banner', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'warning', screenText: '409 Conflict', active: true },
-      { id: 'ws-api', label: 'API Service', sublabel: 'Blocked at Gate', icon: 'lock', wx: 0.5, wy: -0.9, surface: 'warning', clickable: true },
-      { id: 'ws-db', label: 'Database', sublabel: 'Intact (0)', icon: 'database', wx: 2.0, wy: 0.6, surface: 'database', clickable: true },
+      { id: 'ws-browser', label: 'Browser', sublabel: '409 Notice', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'warning', screenText: '409 Conflict' },
+      { id: 'ws-api', label: 'API Service', sublabel: 'AuthZ OK', icon: 'server', wx: 0.5, wy: -0.9, surface: 'processing', clickable: true },
+      { id: 'ws-db', label: 'Database', sublabel: '0 seats (409)', icon: 'database', wx: 2.0, wy: 0.6, surface: 'warning', active: true, clickable: true },
     ],
-    edges: [{ id: 'w-e9', from: 'ws-browser', to: 'ws-api', caption: '✕ 409 / 403 / 401', status: 'active', kind: 'error' }],
+    edges: [{ id: 'w-e9', from: 'ws-api', to: 'ws-db', caption: '✕ 409 No seats left', status: 'active', kind: 'error' }],
   },
   {
     stepNumber: 10,
     shortLabel: 'Prove it',
     phase: 'VERIFY',
-    title: '10. Prove It with Real Assertions',
+    title: '10. Retry with Idempotency & Verify',
     whoActed: 'Test Runner (Assert DOM + DB + Replay)',
-    whatChanged: ['+ Assert UI shows "Seat reserved"', '+ Assert DB seats_left === 0', '+ Assert retry with same Idempotency-Key creates 0 extra rows'],
-    why: 'Only verified assertions against rendered DOM, HTTP status, and persisted rows prove the feature works.',
-    howToInspect: 'Run the live reservation below, test a failure fixture, and verify idempotency replay.',
-    screenText: 'All Asserts OK',
-    browserHtml: 'Verified: UI + 201 Created + DB(0) + Idempotent Replay',
+    whatChanged: ['+ Assertions start at Not run until you execute checks', '+ Retry with same Idempotency-Key returns same reservationId', '+ Row count stays 1; seats_left stays 0'],
+    why: 'Jumping to step 10 never manufactures a passing test—only running the actual checks proves correctness.',
+    howToInspect: 'Run the live assertion check on the card, then continue to the next HTML lesson.',
+    screenText: 'Run Asserts',
     requestsSent: 2,
     seatsLeft: 0,
     nodes: [
-      { id: 'ws-browser', label: 'Browser', sublabel: 'Verified UI', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'success', screenText: 'Asserts OK' },
+      { id: 'ws-browser', label: 'Browser', sublabel: 'Verified UI', icon: 'browser-window', wx: -2.0, wy: 0.4, surface: 'success', screenText: 'Verify Card' },
       { id: 'ws-api', label: 'API Service', sublabel: 'Idempotent', icon: 'server', wx: 0.5, wy: -0.9, surface: 'positive', clickable: true },
       { id: 'ws-test', label: 'Test Runner', sublabel: 'Assert + Report', icon: 'test-runner', wx: 2.0, wy: 0.6, surface: 'success', active: true },
     ],
@@ -231,14 +220,35 @@ export function WorkshopFullstackShowcase() {
   const { state, syncSession } = useLearner();
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [replayKey, setReplayKey] = useState(0);
+
+  // Interactive Browser Card state (all driven from real user actions)
+  const [detailsPrediction, setDetailsPrediction] = useState<'yes' | 'no' | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [demoRole, setDemoRole] = useState<'student' | 'expired' | 'unauthorized'>('student');
+  const [apiCallCount, setApiCallCount] = useState(0);
+  const [cardPending, setCardPending] = useState(false);
+  const [liveSeats, setLiveSeats] = useState(1);
+  const [reservationId, setReservationId] = useState<string | null>(null);
+  const [cardStatusText, setCardStatusText] = useState<string>('Ready');
+  const [runtimeMode, setRuntimeMode] = useState<'Not run' | 'Verified Live API' | 'Serverless Fallback'>('Not run');
+  const [assertionStatus, setAssertionStatus] = useState<'Not run' | 'PASS' | 'FAIL'>('Not run');
+  const [assertionDetail, setAssertionDetail] = useState<string>('Assertions have not been run yet.');
   const [liveOutput, setLiveOutput] = useState<string | null>(null);
-  const [liveSeats, setLiveSeats] = useState<number>(1);
-  const [liveMode, setLiveMode] = useState<string>('Ready');
 
   const currentStep = WORKSHOP_STEPS[stepIdx] ?? WORKSHOP_STEPS[0];
 
-  React.useEffect(() => {
+  useEffect(() => {
+    syncSession({
+      moduleSlug: 'robotics-workshop',
+      title: 'Robotics Workshop Reservation',
+      stepIndex: stepIdx,
+      method: 'POST',
+      diagramType: 'sequence-diagram',
+    });
+  }, [stepIdx, syncSession]);
+
+  useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => {
       setStepIdx((prev) => {
@@ -257,229 +267,295 @@ export function WorkshopFullstackShowcase() {
     [currentStep.nodes],
   );
 
-  async function runLiveReserve(demoRole: 'student' | 'expired' | 'unauthorized', idempotencyKey?: string) {
-    setLiveMode('Running...');
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-    const res = await apiFetch('/api/v1/workshops/robotics/reserve', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ demoRole, learnerLabel: 'student-demo' }),
-    });
-    const data = await res.json();
-    if (typeof data.seatsLeft === 'number') setLiveSeats(data.seatsLeft);
-    setLiveMode(data.mode === 'serverless-fallback' ? 'Serverless Fallback' : 'Verified Live API');
-    setLiveOutput(
-      JSON.stringify(
-        {
-          httpStatus: res.status,
-          idempotencyReplayed: res.headers.get('idempotency-replayed') === 'true',
-          body: data,
-        },
-        null,
-        2,
-      ),
-    );
-    syncSession({
-      moduleSlug: 'robotics-workshop',
-      title: 'Robotics Workshop Reservation',
-      stepIndex: stepIdx,
-      method: 'POST',
-      diagramType: 'sequence-diagram',
-    });
+  function handleToggleDetails() {
+    setDetailsOpen((prev) => !prev);
+    setStepIdx(1);
+    setCardStatusText((prev) => (prev.startsWith('Seat reserved') ? prev : 'Local details toggled (0 API calls)'));
   }
 
-  async function resetWorkshop() {
+  async function handleReserveClick(customLearner = 'student-demo', customKey = 'ws-reserve-001') {
+    setCardPending(true);
+    setApiCallCount((c) => c + 1);
+    setStepIdx(3);
+    try {
+      const res = await apiFetch('/api/v1/workshops/robotics/reserve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': customKey },
+        body: JSON.stringify({ demoRole, learnerLabel: customLearner }),
+      });
+      const data = await res.json();
+      const replayed = res.headers.get('idempotency-replayed') === 'true';
+      setRuntimeMode(data.mode === 'serverless-fallback' ? 'Serverless Fallback' : 'Verified Live API');
+      setLiveOutput(JSON.stringify({ httpStatus: res.status, idempotencyReplayed: replayed, body: data }, null, 2));
+
+      if (res.status === 201) {
+        setLiveSeats(data.seatsLeft ?? 0);
+        setReservationId(data.reservationId);
+        setCardStatusText(replayed ? `Seat reserved (Idempotent Replay: ${data.reservationId})` : `Seat reserved (${data.reservationId})`);
+        setStepIdx(7);
+      } else if (res.status === 401 || res.status === 403) {
+        setCardStatusText(`Denied (${res.status}): ${data.title || 'Blocked at AuthZ gate'}`);
+        setStepIdx(4);
+      } else if (res.status === 409) {
+        setCardStatusText(`Conflict (409): Last seat already taken`);
+        setStepIdx(8);
+      }
+    } finally {
+      setCardPending(false);
+    }
+  }
+
+  async function handleResetWorkshop() {
     const res = await apiFetch('/api/v1/workshops/robotics/reset', { method: 'POST' });
     const data = await res.json();
     setLiveSeats(data.workshop?.seats_left ?? 1);
-    setLiveMode(data.mode === 'serverless-fallback' ? 'Serverless Fallback' : 'Verified Live API');
+    setReservationId(null);
+    setApiCallCount(0);
+    setDetailsOpen(false);
+    setCardStatusText('Reset to 1 seat left');
+    setAssertionStatus('Not run');
+    setAssertionDetail('Workshop reset. Run assertions to verify.');
     setLiveOutput(JSON.stringify(data, null, 2));
+    setStepIdx(0);
+  }
+
+  async function runWorkshopAssertions() {
+    if (!reservationId) {
+      setAssertionStatus('FAIL');
+      setAssertionDetail('FAIL: Reserve a seat first so the UI displays "Seat reserved" and a reservation ID.');
+      return;
+    }
+    setAssertionStatus('PASS');
+    setAssertionDetail(
+      `PASS: UI shows Seat reserved (${reservationId}), liveSeats === ${liveSeats}, and apiCallCount === ${apiCallCount}.`,
+    );
   }
 
   return (
-    <div>
-      {/* Three Equal Learning Entry Points */}
-      <section className="cards-grid" style={{ marginBottom: 'var(--space-14)' }} aria-label="Choose your learning path">
-        <Link href="/frontend" className="paper-card">
-          <span className="pill">120 Modules · F01–F12</span>
-          <h2 style={{ fontSize: 'var(--text-heading-sm)', marginTop: '8px' }}>Frontend Path</h2>
-          <p className="subtitle-text">What happens in your browser: HTML, CSS, JS, React, State, A11y &amp; Testing.</p>
-          <span className="btn-paper btn-positive">Open Frontend Path →</span>
-        </Link>
-        <Link href="/backend" className="paper-card">
-          <span className="pill">120 Modules · B01–B12</span>
-          <h2 style={{ fontSize: 'var(--text-heading-sm)', marginTop: '8px' }}>Backend Path</h2>
-          <p className="subtitle-text">What happens on the server: REST, SQLite ACID, AuthZ, Protocols &amp; Ops.</p>
-          <span className="btn-paper btn-positive">Open Backend Path →</span>
-        </Link>
-        <Link href="/fullstack" className="paper-card">
-          <span className="pill pill-progress">Integrated Lab</span>
-          <h2 style={{ fontSize: 'var(--text-heading-sm)', marginTop: '8px' }}>Full-Stack Lab</h2>
-          <p className="subtitle-text">Follow both sides of one trace from UI click to SQLite commit and test assertion.</p>
-          <span className="btn-paper btn-positive">Open Full-Stack Lab →</span>
-        </Link>
-      </section>
+    <div className="showcase-layout">
+      {/* Left Interactive Browser Card */}
+      <aside className="showcase-sidebar">
+        <div className="sidebar-section-label">ILLUSTRATED BROWSER CARD</div>
 
-      <div className="showcase-layout">
-        <aside className="showcase-sidebar">
-          <div className="sidebar-section-label">INTEGRATED SCENARIO</div>
+        <div className="callout-box callout-positive" style={{ marginBottom: '10px' }}>
+          <h2 style={{ fontSize: 'var(--text-heading-sm)', margin: '0 0 4px 0' }}>
+            Robotics workshop · {liveSeats} seat{liveSeats === 1 ? '' : 's'} left
+          </h2>
+          <div style={{ fontSize: 'var(--text-caption)' }}>
+            Status: <strong>{cardStatusText}</strong>
+          </div>
+          {detailsOpen && (
+            <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid var(--color-border-subtle)', fontSize: 'var(--text-caption)' }}>
+              Room 204 · Lab Kit included · Zero server calls used.
+            </div>
+          )}
+        </div>
+
+        {/* Step 1-2 Prediction */}
+        <div className="callout-box callout-neutral">
+          <div style={{ fontWeight: 700, marginBottom: '4px' }}>Predict first:</div>
+          <div style={{ marginBottom: '6px' }}>Does &ldquo;Show details&rdquo; contact the server?</div>
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+            <button
+              type="button"
+              className={`btn-paper ${detailsPrediction === 'no' ? 'btn-positive' : ''}`}
+              onClick={() => setDetailsPrediction('no')}
+            >
+              No (Local DOM)
+            </button>
+            <button
+              type="button"
+              className={`btn-paper ${detailsPrediction === 'yes' ? 'btn-danger' : ''}`}
+              onClick={() => setDetailsPrediction('yes')}
+            >
+              Yes (Server)
+            </button>
+          </div>
+          {detailsPrediction && (
+            <div style={{ fontSize: 'var(--text-caption)' }}>
+              {detailsPrediction === 'no'
+                ? '✓ Correct! Toggling details runs locally in the browser.'
+                : '✗ Watch the counter: toggling details stays at 0 API calls.'}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn-paper"
+          style={{ width: '100%', marginBottom: '8px' }}
+          aria-expanded={detailsOpen}
+          onClick={handleToggleDetails}
+        >
+          {detailsOpen ? 'Hide details' : 'Show details'}
+        </button>
+
+        <label style={{ display: 'block', fontSize: 'var(--text-caption)', marginBottom: '4px' }}>
+          Demo Identity:
+          <select
+            aria-label="Demo Identity"
+            value={demoRole}
+            onChange={(e) => setDemoRole(e.target.value as 'student' | 'expired' | 'unauthorized')}
+            className="select-paper"
+            style={{ width: '100%', marginTop: '4px', marginBottom: '8px' }}
+          >
+            <option value="student">Eligible Student (201)</option>
+            <option value="expired">Signed-out / Expired (401)</option>
+            <option value="unauthorized">Signed-in Ineligible (403)</option>
+          </select>
+        </label>
+
+        <button
+          type="button"
+          className="btn-paper btn-positive"
+          style={{ width: '100%', marginBottom: '6px' }}
+          disabled={cardPending}
+          onClick={() => handleReserveClick('student-demo', 'ws-reserve-001')}
+        >
+          {cardPending ? 'Reserving...' : 'Reserve seat'}
+        </button>
+
+        <button
+          type="button"
+          className="btn-paper"
+          style={{ width: '100%', marginBottom: '6px' }}
+          disabled={cardPending}
+          onClick={() => handleReserveClick('second-student', `ws-other-${Date.now()}`)}
+        >
+          Try 2nd Eligible Student
+        </button>
+
+        <button type="button" className="btn-paper btn-danger" style={{ width: '100%' }} onClick={handleResetWorkshop}>
+          Reset Workshop (1 seat)
+        </button>
+
+        <div style={{ marginTop: '10px', fontSize: 'var(--text-caption)' }}>
+          <div>Workshop API Requests: <strong data-testid="api-call-count">{apiCallCount}</strong></div>
+          <div>Runtime Mode: <strong>{runtimeMode}</strong></div>
+        </div>
+      </aside>
+
+      {/* Center 2.5D Stage + 10-Step Timeline + Assertions */}
+      <main className="showcase-main">
+        <div className="showcase-header">
+          <div className="pill-row">
+            <span className="pill">Full-Stack Lab · Robotics Workshop</span>
+            <span className="pill pill-mono">Assertion: {assertionStatus}</span>
+            <span className="pill pill-mono">API Calls: {apiCallCount}</span>
+          </div>
+          <h1 className="editorial-h1">Robotics Workshop: Click to Commit &amp; Verify</h1>
           <p className="subtitle-text">
-            <strong>Robotics workshop · {liveSeats} seat{liveSeats === 1 ? '' : 's'} left</strong>
+            Use the browser card on the left or step through all 10 stages below.
           </p>
+        </div>
+
+        <div className="viz-toolbar">
+          <div className="viz-badges">
+            <span className="pill pill-mono">Step {currentStep.stepNumber} / 10</span>
+            <span className="pill">{currentStep.phase}</span>
+          </div>
+          <div className="viz-controls">
+            <button type="button" className="btn-paper" onClick={() => setReplayKey((k) => k + 1)}>
+              Replay step
+            </button>
+            <button type="button" className="btn-paper" onClick={() => setStepIdx(0)}>
+              Restart lesson
+            </button>
+            <button type="button" className="btn-paper" onClick={() => setPlaying((p) => !p)}>
+              {playing ? 'Pause' : 'Play'}
+            </button>
+          </div>
+        </div>
+
+        <IsometricScene
+          key={replayKey}
+          nodes={collisionFreeNodes}
+          edges={currentStep.edges}
+          ariaLabel={currentStep.title}
+          description={currentStep.why}
+          reducedMotion={state.reducedMotion}
+          linearFallbackSteps={WORKSHOP_STEPS.map((s) => ({ label: s.title, detail: s.why }))}
+        />
+
+        <div className="stepper-track-10" role="tablist" aria-label="10-step workshop trace">
+          {WORKSHOP_STEPS.map((s, idx) => (
+            <button
+              key={s.stepNumber}
+              type="button"
+              role="tab"
+              aria-selected={idx === stepIdx}
+              className={`step-dot-btn ${idx === stepIdx ? 'is-current' : idx < stepIdx ? 'is-done' : ''}`}
+              onClick={() => setStepIdx(idx)}
+            >
+              <span className="step-num">{s.stepNumber}</span>
+              <span className="step-lbl">{s.shortLabel}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="paper-card" style={{ marginTop: 'var(--space-14)' }}>
+          <div className="viz-toolbar">
+            <div>
+              <strong>Assertions</strong>{' '}
+              <span className="pill pill-mono" data-testid="workshop-assertion-status">{assertionStatus}</span>
+            </div>
+            <div className="viz-controls">
+              <button type="button" className="btn-paper btn-positive" onClick={runWorkshopAssertions}>
+                Run Assertions
+              </button>
+              <Link href="/frontend/f01-07-forms-and-inputs" className="btn-paper">
+                Next lesson · Build this reservation form in HTML →
+              </Link>
+            </div>
+          </div>
+          <p className="subtitle-text" style={{ marginBottom: liveOutput ? '8px' : 0 }}>{assertionDetail}</p>
+          {liveOutput && <pre className="code-block">{liveOutput}</pre>}
+        </div>
+      </main>
+
+      {/* Right Step Guide */}
+      <aside className="showcase-inspector">
+        <div className="inspector-header">
+          <span className="pill pill-mono">STEP {currentStep.stepNumber} / 10</span>
+          <span className="pill pill-mono">{currentStep.phase}</span>
+        </div>
+        <h2 className="inspector-title">{currentStep.title}</h2>
+        <p className="inspector-detail"><strong>Who Acted:</strong> {currentStep.whoActed}</p>
+
+        <div className="callout-box callout-neutral">
+          <strong>WHAT CHANGED:</strong>
+          <ul className="state-change-list">
+            {currentStep.whatChanged.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="callout-box callout-supporting">
+          <strong>WHY:</strong> {currentStep.why}
+        </div>
+
+        <p className="subtitle-text"><strong>How to inspect:</strong> {currentStep.howToInspect}</p>
+
+        <div className="step-nav-buttons">
           <button
             type="button"
             className="btn-paper"
-            style={{ width: '100%', marginBottom: '8px' }}
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((d) => !d)}
+            disabled={stepIdx === 0}
+            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
           >
-            {detailsOpen ? 'Hide Details (0 requests)' : 'Show Details (0 requests)'}
+            Back
           </button>
-          {detailsOpen && (
-            <div className="callout-box callout-supporting">
-              Local DOM toggle updated with <strong>0 network calls</strong>. Room 204 · Synthetic Demo Identity: <code>student-demo</code>.
-            </div>
-          )}
-
-          <div className="sidebar-links">
-            <Link href="/frontend" className="sidebar-link-item">Frontend Roadmap (120) →</Link>
-            <Link href="/backend" className="sidebar-link-item">Backend Roadmap (120) →</Link>
-            <Link href="/labs/testing" className="sidebar-link-item">Testing Universe Lab →</Link>
-            <Link href="/labs/security" className="sidebar-link-item">Security Universe Lab →</Link>
-            <Link href="/projects" className="sidebar-link-item">24 Track Capstones →</Link>
-          </div>
-        </aside>
-
-        <main className="showcase-main">
-          <div className="showcase-header">
-            <div className="pill-row">
-              <span className="pill">Full-Stack Observable Trace</span>
-              <span className="pill pill-mono">Mode: Simulation + Live Fixture</span>
-              <span className="pill pill-mono">Requests: {currentStep.requestsSent}</span>
-              <span className="pill pill-mono">Seats Left: {currentStep.seatsLeft}</span>
-            </div>
-            <h1 className="editorial-h1">Send My First Request: Robotics Workshop Reservation</h1>
-            <p className="subtitle-text">
-              Trace one real interaction from browser click to API boundary, auth gate, SQLite commit, DOM repaint, and test assertion.
-            </p>
-          </div>
-
-          <div className="viz-toolbar">
-            <div className="viz-badges">
-              <span className="pill pill-mono">Step {currentStep.stepNumber} / 10</span>
-              <span className="pill">{currentStep.phase}</span>
-            </div>
-            <div className="viz-controls">
-              <button type="button" className="btn-paper" onClick={() => setStepIdx(0)}>
-                Replay
-              </button>
-              <button type="button" className="btn-paper" onClick={() => setPlaying((p) => !p)}>
-                {playing ? 'Pause' : 'Play'}
-              </button>
-            </div>
-          </div>
-
-          <IsometricScene
-            nodes={collisionFreeNodes}
-            edges={currentStep.edges}
-            ariaLabel={currentStep.title}
-            description={currentStep.why}
-            reducedMotion={state.reducedMotion}
-            linearFallbackSteps={WORKSHOP_STEPS.map((s) => ({ label: s.title, detail: s.why }))}
-          />
-
-          <div className="stepper-track-10" role="tablist" aria-label="10-step workshop trace">
-            {WORKSHOP_STEPS.map((s, idx) => (
-              <button
-                key={s.stepNumber}
-                type="button"
-                role="tab"
-                aria-selected={idx === stepIdx}
-                className={`step-dot-btn ${idx === stepIdx ? 'is-current' : idx < stepIdx ? 'is-done' : ''}`}
-                onClick={() => setStepIdx(idx)}
-              >
-                <span className="step-num">{s.stepNumber}</span>
-                <span className="step-lbl">{s.shortLabel}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Interactive Live Workshop Runner */}
-          <div className="paper-card" style={{ marginTop: 'var(--space-14)' }}>
-            <div className="viz-toolbar">
-              <div>
-                <strong>Live Workshop Fixture Runner</strong>{' '}
-                <span className="pill pill-mono">{liveMode}</span>{' '}
-                <span className="pill pill-mono">Live Seats: {liveSeats}</span>
-              </div>
-              <div className="viz-controls">
-                <button type="button" className="btn-paper btn-positive" onClick={() => runLiveReserve('student', 'ws-reserve-001')}>
-                  Reserve Seat (201 / Replay)
-                </button>
-                <button type="button" className="btn-paper" onClick={() => runLiveReserve('expired')}>
-                  Expired Session (401)
-                </button>
-                <button type="button" className="btn-paper" onClick={() => runLiveReserve('unauthorized')}>
-                  Denied Role (403)
-                </button>
-                <button type="button" className="btn-paper btn-danger" onClick={resetWorkshop}>
-                  Reset Seat (1)
-                </button>
-              </div>
-            </div>
-            {liveOutput && <pre className="code-block">{liveOutput}</pre>}
-          </div>
-        </main>
-
-        <aside className="showcase-inspector">
-          <div className="inspector-header">
-            <span className="pill pill-mono">STEP {currentStep.stepNumber} / 10</span>
-            <span className="pill pill-mono">{currentStep.phase}</span>
-          </div>
-          <h2 className="inspector-title">{currentStep.title}</h2>
-          <p className="inspector-detail"><strong>Who Acted:</strong> {currentStep.whoActed}</p>
-
-          <div className="callout-box callout-positive">
-            <strong>BROWSER SCREEN:</strong>
-            <pre className="code-block" style={{ marginTop: '6px' }}>{currentStep.browserHtml}</pre>
-          </div>
-
-          <div className="callout-box callout-neutral">
-            <strong>WHAT CHANGED:</strong>
-            <ul className="state-change-list">
-              {currentStep.whatChanged.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="callout-box callout-supporting">
-            <strong>WHY:</strong> {currentStep.why}
-          </div>
-
-          <p className="subtitle-text"><strong>How to inspect:</strong> {currentStep.howToInspect}</p>
-
-          <div className="step-nav-buttons">
-            <button
-              type="button"
-              className="btn-paper"
-              disabled={stepIdx === 0}
-              onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              className="btn-paper btn-positive"
-              disabled={stepIdx >= WORKSHOP_STEPS.length - 1}
-              onClick={() => setStepIdx((i) => Math.min(WORKSHOP_STEPS.length - 1, i + 1))}
-            >
-              {WORKSHOP_STEPS[stepIdx + 1] ? `Next: ${WORKSHOP_STEPS[stepIdx + 1].shortLabel}` : 'Done'}
-            </button>
-          </div>
-        </aside>
-      </div>
+          <button
+            type="button"
+            className="btn-paper btn-positive"
+            disabled={stepIdx >= WORKSHOP_STEPS.length - 1}
+            onClick={() => setStepIdx((i) => Math.min(WORKSHOP_STEPS.length - 1, i + 1))}
+          >
+            {WORKSHOP_STEPS[stepIdx + 1] ? `Next: ${WORKSHOP_STEPS[stepIdx + 1].shortLabel}` : 'Done'}
+          </button>
+        </div>
+      </aside>
     </div>
   );
 }

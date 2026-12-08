@@ -15,7 +15,7 @@ interface LearnerContextValue {
   state: LearnerState;
   markModuleVisited: (slug: string) => void;
   markExercisePracticed: (id: string) => void;
-  markExerciseVerified: (id: string, moduleSlug?: string) => void;
+  markExerciseVerified: (id: string, moduleSlug?: string, requiredExerciseIds?: string[]) => void;
   toggleModuleComplete: (slug: string) => void;
   toggleBookmark: (slug: string, stepIndex?: number) => void;
   setNote: (key: string, value: string) => void;
@@ -66,7 +66,7 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markExerciseVerified = useCallback(
-    (id: string, moduleSlug?: string) => {
+    (id: string, moduleSlug?: string, requiredExerciseIds?: string[]) => {
       updateState((prev) => {
         const verifiedExercises = prev.verifiedExercises.includes(id)
           ? prev.verifiedExercises
@@ -74,8 +74,15 @@ export function LearnerProvider({ children }: { children: React.ReactNode }) {
         const practicedExercises = prev.practicedExercises.includes(id)
           ? prev.practicedExercises
           : [...prev.practicedExercises, id];
+
+        const allRequiredPassed =
+          Boolean(moduleSlug) &&
+          (!requiredExerciseIds ||
+            requiredExerciseIds.length === 0 ||
+            requiredExerciseIds.every((reqId) => verifiedExercises.includes(reqId)));
+
         const completedModules =
-          moduleSlug && !prev.completedModules.includes(moduleSlug)
+          allRequiredPassed && moduleSlug && !prev.completedModules.includes(moduleSlug)
             ? [...prev.completedModules, moduleSlug]
             : prev.completedModules;
         return { ...prev, verifiedExercises, practicedExercises, completedModules };

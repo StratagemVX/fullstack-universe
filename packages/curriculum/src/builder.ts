@@ -45,9 +45,9 @@ export function buildStepsForMethod(
         stepNumber: 1,
         actor: 'Browser',
         target: 'DOM/CSSOM',
-        label: `1. ${seed.title}: Initial Input`,
-        detail: `Browser prepares "${seed.visualExperiment}" with zero unnecessary network calls.`,
-        whyItMatters: `Isolating "${seed.title}" in the browser avoids premature server round trips.`,
+        label: `1. ${seed.title}: Initial State`,
+        detail: `Browser prepares "${seed.visualExperiment}" locally before any network request.`,
+        whyItMatters: `Keeping "${seed.title}" local avoids unnecessary server round trips.`,
         operation: 'FE_PARSE_INPUT',
         direction: 'local',
         screenPreview: {
@@ -55,7 +55,7 @@ export function buildStepsForMethod(
           title: 'Robotics workshop · 1 seat left',
           content: `<section><h2>Robotics workshop</h2><p>1 seat left</p><button>Reserve seat</button></section>`,
         },
-        stateChanges: [`+ Input staged for ${seed.code}`],
+        stateChanges: [`+ Initial UI staged for ${seed.code}`],
         metrics: { Mode: 'Simulation', Phase: 'Frontend' },
         stateSurface: 'processing',
       },
@@ -65,16 +65,16 @@ export function buildStepsForMethod(
         actor: 'DOM/CSSOM',
         target: 'Layout',
         label: `2. Experiment: ${seed.visualExperiment}`,
-        detail: `Browser computes style, layout geometry, or event propagation for ${seed.title}.`,
-        whyItMatters: 'Understanding the exact browser stage prevents layout thrashing and stale UI.',
+        detail: `Browser evaluates ${seed.title} (${seed.visualExperiment}) and computes updated geometry or state.`,
+        whyItMatters: 'Understanding which browser stage owns an update prevents layout thrashing and stale UI.',
         operation: 'FE_COMPUTE',
         direction: 'local',
         screenPreview: {
           kind: 'dom',
           title: seed.visualExperiment,
-          content: `Experiment active: ${seed.visualExperiment}`,
+          content: `Active experiment: ${seed.visualExperiment}`,
         },
-        stateChanges: [`+ Visual experiment evaluated: ${seed.visualExperiment}`],
+        stateChanges: [`+ Evaluated: ${seed.visualExperiment}`],
         metrics: { Mode: 'Simulation', Stage: '2 / 4' },
         stateSurface: 'supporting',
       },
@@ -89,11 +89,11 @@ export function buildStepsForMethod(
         operation: 'FE_COMMIT',
         direction: 'response',
         screenPreview: {
-          kind: 'json',
-          title: 'Committed UI State',
-          content: JSON.stringify({ module: seed.code, check: seed.acceptanceCheck, status: 'rendered' }, null, 2),
+          kind: 'dom',
+          title: 'Committed UI',
+          content: `Committed: ${seed.visualExperiment} -> ${seed.acceptanceCheck}`,
         },
-        stateChanges: [`+ Acceptance target ready: ${seed.acceptanceCheck}`],
+        stateChanges: [`+ DOM committed cleanly`],
         metrics: { Mode: 'Simulation', Stage: '3 / 4' },
         stateSurface: 'positive',
       },
@@ -102,18 +102,18 @@ export function buildStepsForMethod(
         stepNumber: 4,
         actor: 'Browser',
         target: 'Test Runner',
-        label: `4. Verify: ${seed.acceptanceCheck}`,
-        detail: `Assertions verify "${seed.acceptanceCheck}" against the rendered DOM and boundary fixture.`,
-        whyItMatters: 'Only observed DOM and accessibility assertions prove frontend correctness.',
+        label: `4. Observe & Assert`,
+        detail: `Run the exercise below to verify "${seed.acceptanceCheck}" against the rendered UI and boundary fixture.`,
+        whyItMatters: 'Assertions must be executed by you—replaying an animation never proves correctness on its own.',
         operation: 'FE_ASSERT',
         direction: 'response',
         screenPreview: {
           kind: 'json',
-          title: `Verified: ${seed.acceptanceCheck}`,
-          content: JSON.stringify({ verified: true, check: seed.acceptanceCheck }, null, 2),
+          title: 'Ready for assertion',
+          content: JSON.stringify({ module: seed.code, status: 'Not run yet' }, null, 2),
         },
-        stateChanges: [`+ Assertion passed: ${seed.acceptanceCheck}`],
-        metrics: { Mode: 'Fixture', Check: 'Ready' },
+        stateChanges: [`+ Ready for learner assertion`],
+        metrics: { Mode: 'Fixture', Check: 'Not run' },
         stateSurface: 'success',
       },
     ];
@@ -173,26 +173,26 @@ export function buildStepsForMethod(
       stepNumber: 4,
       actor: 'API Server',
       target: 'Client',
-      label: `Deliver ${method} Response (${seed.acceptanceCheck})`,
-      detail: `API Server returns ${method === 'POST' ? '201 Created' : '200 OK'} with X-Request-Id; browser verifies "${seed.acceptanceCheck}".`,
+      label: `Deliver ${method} Response`,
+      detail: `API Server returns ${method === 'POST' ? '201 Created' : '200 OK'} with X-Request-Id; browser updates its visible state.`,
       whyItMatters: 'Return path carries status, headers, and updated state back to the originating UI.',
       operation: 'HTTP_RESPONSE',
       direction: 'response',
       screenPreview: {
         kind: 'json',
-        title: `${method === 'POST' ? '201 Created' : '200 OK'} · ${seed.acceptanceCheck}`,
+        title: `${method === 'POST' ? '201 Created' : '200 OK'}`,
         content: JSON.stringify(
           {
             module: seed.code,
             method,
             endpoint,
-            acceptanceCheck: seed.acceptanceCheck,
+            status: method === 'POST' ? 201 : 200,
           },
           null,
           2,
         ),
       },
-      outputPayload: `${method === 'POST' ? '201 Created' : '200 OK'}\nContent-Type: application/json\n\n{ "module": "${seed.code}", "check": "${seed.acceptanceCheck}" }`,
+      outputPayload: `${method === 'POST' ? '201 Created' : '200 OK'}\nContent-Type: application/json\n\n{ "module": "${seed.code}" }`,
       stateChanges: [`+ ${method} response rendered at Client`],
       metrics: { Method: method, 'Sim Total': '4.2 ms' },
       stateSurface: 'success',
@@ -210,58 +210,152 @@ export function buildFailureFixture(seed: ModuleSeed): FailureFixture {
   };
 }
 
-export function buildExercisesForModule(seed: ModuleSeed, level: CurriculumLevel): Exercise[] {
+function rotateOptions(correct: string, distractors: [string, string, string], seedNum: number): {
+  choices: string[];
+  correctIndex: number;
+} {
+  const correctIndex = (seedNum * 7 + 1) % 4;
+  const choices = [...distractors];
+  choices.splice(correctIndex, 0, correct);
+  return { choices, correctIndex };
+}
+
+export function buildExercisesForModule(
+  seed: ModuleSeed,
+  level: CurriculumLevel,
+  numericOrder: number,
+): Exercise[] {
   const method = seed.method ?? 'GET';
-  const endpoint = seed.endpoint ?? (level.path === 'frontend' ? '/api/health' : '/api/v1/products');
+
+  // Prediction exercise: never repeats the exact answer in the question, and varies correctIndex!
+  const pred = rotateOptions(
+    seed.acceptanceCheck,
+    [
+      `Skip validation and mutate state silently during ${seed.title}`,
+      `Return 200 OK with an empty body when ${seed.title} fails`,
+      `Store raw credentials in localStorage to bypass checks`,
+    ],
+    numericOrder,
+  );
+
+  const predictionExercise: Exercise = {
+    id: `${seed.code}-ex-1`,
+    mode: 'prediction',
+    title: `Predict: ${seed.title}`,
+    prompt: `In ${seed.code} ("${seed.visualExperiment}"), what observable outcome proves the behavior works?`,
+    choices: pred.choices,
+    expectedOutcome: seed.acceptanceCheck,
+    validation: {
+      type: 'exact-choice',
+      expectedChoiceIndex: pred.correctIndex,
+    },
+    hint: `Think about the specific engineering check for ${seed.title} (${seed.visualExperiment}).`,
+  };
+
+  // Execution exercise: Frontend uses real editable DOM/CSS/JS/A11y/State fixtures (NEVER /api/health)!
+  if (level.path === 'frontend') {
+    const isCss = seed.diagramType === 'css-cascade' || seed.diagramType === 'box-model' || seed.diagramType === 'flex-grid';
+    const isNetworkFe = seed.diagramType === 'frontend-fetch';
+    const isSecurityFe = seed.diagramType === 'security-control' || seed.diagramType === 'auth-flow';
+
+    if (isNetworkFe) {
+      return [
+        predictionExercise,
+        {
+          id: `${seed.code}-ex-2`,
+          mode: 'execution',
+          title: `Execute & Verify: ${seed.title}`,
+          prompt: `Run a ${method} request to ${seed.endpoint ?? '/api/v1/products'} and verify the returned status and JSON payload.`,
+          endpoint: seed.endpoint ?? '/api/v1/products',
+          method,
+          expectedOutcome: `HTTP ${method === 'POST' ? 201 : 200} with valid JSON`,
+          validation: {
+            type: 'http-status',
+            expectedStatus: method === 'POST' ? 201 : 200,
+          },
+          hint: `Ensure the request completes with HTTP ${method === 'POST' ? 201 : 200}.`,
+        },
+      ];
+    }
+
+    const expectedToken = isCss
+      ? 'padding'
+      : isSecurityFe
+        ? 'textContent'
+        : seed.code.startsWith('F01')
+          ? 'aria-expanded'
+          : 'assert';
+    const starterCode = isCss
+      ? `/* Update rule for ${seed.title} */\n.workshop-card { padding: 12px; }`
+      : isSecurityFe
+        ? `// Safe text rendering for ${seed.title}\nelement.textContent = untrustedInput;`
+        : seed.code.startsWith('F01')
+          ? `<!-- Update attribute for ${seed.title} -->\n<button aria-expanded="true">Show details</button>`
+          : `// Verify ${seed.title}\nassert(actual === expected);`;
+
+    return [
+      predictionExercise,
+      {
+        id: `${seed.code}-ex-2`,
+        mode: 'execution',
+        title: `Hands-On Check: ${seed.title}`,
+        prompt: `Edit the snippet below so it satisfies "${seed.acceptanceCheck}" (must include \`${expectedToken}\` and pass the fixture check).`,
+        starterCode,
+        expectedOutcome: `Fixture passes with "${expectedToken}"`,
+        validation: {
+          type: 'fixture-check',
+          requiredTokens: [expectedToken],
+        },
+        hint: `Make sure your edited solution preserves \`${expectedToken}\` and avoids unsafe innerHTML/secrets.`,
+      },
+    ];
+  }
+
+  // Backend execution exercise: uses the module's actual endpoint & exact expected status (e.g. 201 vs 200 vs 401/403)!
+  const endpoint = seed.endpoint ?? '/api/v1/products';
+  const expectedStatus =
+    endpoint.includes('/admin/audit') || endpoint.includes('/users/me')
+      ? 401
+      : method === 'POST' && (endpoint.includes('/orders') || endpoint.includes('/workshops/robotics/reserve'))
+        ? 201
+        : 200;
 
   return [
-    {
-      id: `${seed.code}-ex-1`,
-      mode: 'prediction',
-      title: `Predict: ${seed.title}`,
-      prompt: `Given the experiment "${seed.visualExperiment}", which outcome satisfies "${seed.acceptanceCheck}"?`,
-      choices: [
-        seed.acceptanceCheck,
-        `Skip validation and mutate state silently during ${seed.title}`,
-        `Return 200 OK with an empty error object when ${seed.title} fails`,
-        `Store unredacted credentials in localStorage`,
-      ],
-      expectedOutcome: seed.acceptanceCheck,
-      validation: {
-        type: 'exact-choice',
-        expectedChoiceIndex: 0,
-      },
-      hint: `Focus on the observable acceptance criterion for ${seed.code}: "${seed.acceptanceCheck}".`,
-    },
+    predictionExercise,
     {
       id: `${seed.code}-ex-2`,
       mode: 'execution',
       title: `Execute & Verify: ${seed.title}`,
-      prompt: `Run ${method} ${endpoint} (or evaluate the controlled fixture) and verify the response satisfies "${seed.acceptanceCheck}".`,
+      prompt: `Run ${method} ${endpoint} and verify the server responds with exact HTTP ${expectedStatus}.`,
       endpoint,
       method,
-      expectedOutcome: `HTTP 200/201 with verified JSON payload`,
+      expectedOutcome: `Exact HTTP ${expectedStatus}`,
       validation: {
         type: 'http-status',
-        expectedStatus: method === 'POST' ? 201 : 200,
+        expectedStatus,
       },
-      hint: `Use ${method} ${endpoint} and inspect the actual response status and body.`,
+      hint: `Expected exact HTTP ${expectedStatus} from ${method} ${endpoint}.`,
     },
   ];
 }
 
-export function buildQuizForModule(seed: ModuleSeed): QuizQuestion[] {
+export function buildQuizForModule(seed: ModuleSeed, numericOrder: number): QuizQuestion[] {
+  const rotated = rotateOptions(
+    seed.acceptanceCheck,
+    [
+      'An animation reaching its final step without assertions',
+      'Hiding the error state in the UI without server checks',
+      'Using raw hex colors instead of semantic tokens',
+    ],
+    numericOrder + 2,
+  );
+
   return [
     {
       id: `${seed.code}-q1`,
-      question: `[${seed.code}] When testing "${seed.title}" (${seed.visualExperiment}), what proves the implementation works?`,
-      options: [
-        seed.acceptanceCheck,
-        'An animation reaching its final step without assertions',
-        'Hiding the error state in the UI without server checks',
-        'Using raw hex colors instead of semantic tokens',
-      ],
-      correctIndex: 0,
+      question: `[${seed.code}] When verifying "${seed.title}" (${seed.visualExperiment}), what proves the implementation works?`,
+      options: rotated.choices,
+      correctIndex: rotated.correctIndex,
       explanation: `For ${seed.code} (${seed.title}), "${seed.acceptanceCheck}" is the concrete verifiable outcome.`,
     },
   ];
@@ -296,7 +390,7 @@ export function buildModule(
     estimatedMinutes: 12 + (numericOrder % 4) * 3,
     prerequisites: numericOrder > 1 && (numericOrder - 1) % 10 !== 0 ? [`${level.code}.${String(((numericOrder - 1) % 10)).padStart(2, '0')}`] : [],
     perspectives: {
-      beginner: `In everyday terms, ${seed.title} shows "${seed.visualExperiment}" so you can observe: ${seed.acceptanceCheck}.`,
+      beginner: `In everyday terms, ${seed.title} lets you watch "${seed.visualExperiment}" so you can see: ${seed.acceptanceCheck}.`,
       developer: `Implement ${seed.title} with explicit state transitions and verify "${seed.acceptanceCheck}" against both happy and failure fixtures.`,
       architect: `Evaluate boundaries, failure modes, and performance trade-offs for ${seed.title} under "${seed.acceptanceCheck}".`,
     },
@@ -305,12 +399,12 @@ export function buildModule(
     steps: stepsByMethod[defaultMethod] ?? [],
     liveRequest: {
       method: defaultMethod,
-      path: seed.endpoint ?? (level.path === 'frontend' ? '/api/health' : '/api/v1/products'),
+      path: seed.endpoint ?? (level.path === 'frontend' ? '/api/v1/workshops/robotics' : '/api/v1/products'),
       headers: { Accept: 'application/json' },
     },
     failureFixture: buildFailureFixture(seed),
-    exercises: buildExercisesForModule(seed, level),
-    quiz: buildQuizForModule(seed),
+    exercises: buildExercisesForModule(seed, level, numericOrder),
+    quiz: buildQuizForModule(seed, numericOrder),
     tags: [level.path, level.code.toLowerCase(), ...seed.tags],
     legacySlugs: seed.legacySlugs,
   };

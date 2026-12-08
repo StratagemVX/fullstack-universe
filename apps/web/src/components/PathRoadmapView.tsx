@@ -35,7 +35,7 @@ export function PathRoadmapView({ path }: { path: PathKind }) {
         {path === 'frontend' ? 'Frontend Engineering Path (F01–F12)' : 'Backend Engineering Path (B01–B12)'}
       </h1>
       <p className="subtitle-text">
-        {tracks.length} tracks · {allPathModules.length} modules · {completedCount}/{allPathModules.length} verified.
+        {tracks.length} tracks · {allPathModules.length} modules · {completedCount}/{allPathModules.length} mastered.
       </p>
 
       <div className="viz-toolbar">
@@ -72,28 +72,47 @@ export function PathRoadmapView({ path }: { path: PathKind }) {
           {tracks.map((track) => {
             const mods = getModulesByLevel(track.id);
             const trackDone = mods.filter((m) => state.completedModules.includes(m.slug)).length;
+            const capstoneSlug = `${track.code.toLowerCase()}-capstone`;
             return (
               <section key={track.code} className="paper-card">
                 <div className="pill-row">
                   <span className="pill pill-mono">{track.code}</span>
                   <span className="pill">{track.difficulty}</span>
-                  <span className="pill">{trackDone}/{mods.length} verified</span>
+                  <span className="pill">{trackDone}/{mods.length} mastered</span>
                 </div>
                 <h2 style={{ fontSize: 'var(--text-heading-sm)' }}>{track.title}</h2>
                 <p className="subtitle-text">{track.outcome}</p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '10px', fontSize: 'var(--text-caption)' }}>
-                  {mods.slice(0, 3).map((m) => (
-                    <Link key={m.id} href={`/${path}/${m.slug}`} style={{ textDecoration: 'underline' }}>
-                      {m.title}
+
+                <details style={{ marginBottom: '10px' }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 'var(--text-caption)' }}>
+                    View all {mods.length} lessons in {track.code}
+                  </summary>
+                  <ol style={{ margin: '8px 0 0 18px', padding: 0, fontSize: 'var(--text-caption)' }}>
+                    {mods.map((m) => {
+                      const mastered = state.completedModules.includes(m.slug);
+                      const visited = state.visitedModules.includes(m.slug);
+                      return (
+                        <li key={m.id} style={{ marginBottom: '4px' }}>
+                          <Link href={`/${path}/${m.slug}`} style={{ textDecoration: 'underline' }}>
+                            {m.title}
+                          </Link>{' '}
+                          {mastered ? '✓' : visited ? '· visited' : ''}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+
+                <div className="pill-row">
+                  {mods[0] && (
+                    <Link href={`/${path}/${mods[0].slug}`} className="btn-paper btn-positive">
+                      Open {track.code} →
                     </Link>
-                  ))}
-                  <span style={{ color: 'var(--color-text-muted)' }}>+ {mods.length - 3} more modules in {track.code}</span>
-                </div>
-                {mods[0] && (
-                  <Link href={`/${path}/${mods[0].slug}`} className="btn-paper btn-positive">
-                    Open {track.code} →
+                  )}
+                  <Link href={`/projects/${capstoneSlug}`} className="btn-paper">
+                    {track.code} Capstone →
                   </Link>
-                )}
+                </div>
               </section>
             );
           })}
