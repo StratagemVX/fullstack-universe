@@ -2,7 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { CurriculumModule, Difficulty, HttpMethod } from '@api-universe/curriculum';
+import {
+  CURRICULUM_MODULES,
+  type CurriculumModule,
+  type Difficulty,
+  type HttpMethod,
+} from '@api-universe/curriculum';
 import { VisualizationEngine } from './isometric/VisualizationEngine';
 import { useLearner } from './LearnerProvider';
 import { apiFetch } from '@/lib/apiClient';
@@ -24,6 +29,7 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
   const [liveMode, setLiveMode] = useState<string | null>(null);
   const [liveBody, setLiveBody] = useState<string | null>(null);
   const [predictionChoices, setPredictionChoices] = useState<Record<string, number>>({});
+  const [codeDrafts, setCodeDrafts] = useState<Record<string, string>>({});
   const [exerciseFeedback, setExerciseFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [failureOut, setFailureOut] = useState<string | null>(null);
@@ -32,8 +38,18 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
     markModuleVisited(module.slug);
   }, [module.slug, markModuleVisited]);
 
+  const requiredIds = module.exercises.map((e) => e.id);
+  const verifiedCount = requiredIds.filter((id) => state.verifiedExercises.includes(id)).length;
+  const remainingCount = requiredIds.length - verifiedCount;
   const isMastered = state.completedModules.includes(module.slug);
   const isBookmarked = state.bookmarks.some((b) => b.slug === module.slug);
+
+  // Next lesson / Track capstone / Course completion
+  const pathModules = CURRICULUM_MODULES.filter((m) => m.path === module.path);
+  const idxInPath = pathModules.findIndex((m) => m.id === module.id);
+  const nextModule = idxInPath >= 0 && idxInPath + 1 < pathModules.length ? pathModules[idxInPath + 1] : null;
+  const isTrackBoundary = module.id.endsWith('.10');
+  const capstoneId = `${module.trackCode.toLowerCase()}-capstone`;
 
   async function runLiveRequest() {
     setLiveStatus('Sending...');
@@ -62,12 +78,12 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
       if (typeof picked !== 'number') {
         setExerciseFeedback((f) => ({
           ...f,
-          [ex.id]: { ok: false, text: 'Select one of the choices above before checking.' },
+          [ex.id]: { ok: false, text: 'Expected: select an option first. Actual: none selected.' },
         }));
         return;
       }
       if (picked === ex.validation.expectedChoiceIndex) {
-        markExerciseVerified(ex.id, module.slug);
+        markExerciseVerified(ex.id, module.slug, requiredIds);
         setExerciseFeedback((f) => ({
           ...f,
           [ex.id]: { ok: true, text: `Verified! "${ex.expectedOutcome}" matches the module acceptance check.` },
@@ -75,33 +91,65 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
       } else {
         setExerciseFeedback((f) => ({
           ...f,
-          [ex.id]: { ok: false, text: `Incorrect prediction. Hint: ${ex.hint}` },
+          [ex.id]: {
+            ok: false,
+            text: `Expected: "${ex.expectedOutcome}". Actual: "${ex.choices?.[picked] ?? 'Unknown'}". Hint: ${ex.hint}`,
+          },
         }));
       }
       return;
     }
 
-    // Execution exercise: actually run the request and assert status
+    if (ex.validation.type === 'fixture-check') {
+      const draft = codeDrafts[ex.id] ?? ex.starterCode ?? '';
+      const requiredTokens = ex.validation.requiredTokens ?? [];
+      const missing = requiredTokens.filter((tok) => !draft.includes(tok));
+      const hasUnsafe = draft.includes('innerHTML') || draft.includes('SECRET_KEY');
+      if (missing.length === 0 && !hasUnsafe && draft.trim().length > 8) {
+        markExerciseVerified(ex.id, module.slug, requiredIds);
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: { ok: true, text: `Verified! Your edited snippet includes ${requiredTokens.join(', ')} with safe patterns.` },
+        }));
+      } else {
+        setExerciseFeedback((f) => ({
+          ...f,
+          [ex.id]: {
+            ok: false,
+            text: `Expected: snippet containing ${requiredTokens.join(', ')} without unsafe sinks. Actual: ${hasUnsafe ? 'unsafe sink detected' : `missing ${missing.join(', ')}`}. Hint: ${ex.hint}`,
+          },
+        }));
+      }
+      return;
+    }
+
+    // Execution HTTP check
     try {
       const targetPath = ex.endpoint ?? module.liveRequest.path;
       const targetMethod = ex.method ?? selectedMethod;
       const res = await apiFetch(targetPath, {
         method: targetMethod,
         headers: { 'Content-Type': 'application/json' },
-        body: targetMethod === 'POST' ? JSON.stringify({ demoRole: 'student', sku: `EX-${Date.now()}`, name: 'Test', price_cents: 100 }) : undefined,
+        body:
+          targetMethod === 'POST'
+            ? JSON.stringify({ demoRole: 'student', sku: `EX-${Date.now()}`, name: 'Test', price_cents: 100 })
+            : undefined,
       });
       const expectedStatus = ex.validation.expectedStatus ?? 200;
-      const passed = res.status === expectedStatus || (expectedStatus === 201 && (res.status === 200 || res.status === 201));
+      const passed = res.status === expectedStatus;
       if (passed) {
-        markExerciseVerified(ex.id, module.slug);
+        markExerciseVerified(ex.id, module.slug, requiredIds);
         setExerciseFeedback((f) => ({
           ...f,
-          [ex.id]: { ok: true, text: `Verified! Observed HTTP ${res.status} from ${targetMethod} ${targetPath}.` },
+          [ex.id]: { ok: true, text: `Verified! Observed exact HTTP ${res.status} from ${targetMethod} ${targetPath}.` },
         }));
       } else {
         setExerciseFeedback((f) => ({
           ...f,
-          [ex.id]: { ok: false, text: `Expected HTTP ${expectedStatus}, but observed HTTP ${res.status}. Hint: ${ex.hint}` },
+          [ex.id]: {
+            ok: false,
+            text: `Expected: exact HTTP ${expectedStatus}. Actual: HTTP ${res.status}. Hint: ${ex.hint}`,
+          },
         }));
       }
     } catch (err) {
@@ -127,13 +175,30 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
         <button type="button" className="btn-paper" onClick={() => toggleBookmark(module.slug, 0)}>
           {isBookmarked ? '★ Bookmarked' : '☆ Bookmark'}
         </button>
-        <span className={`pill ${isMastered ? 'pill-progress' : ''}`}>
-          {isMastered ? '✓ Verified Mastery' : 'In Progress (pass exercises to master)'}
+        <span className={`pill ${isMastered ? 'pill-progress' : ''}`} data-testid="module-mastery-badge">
+          {isMastered
+            ? '✓ Mastered (All checks passed)'
+            : `${verifiedCount}/${requiredIds.length} verified (${remainingCount} remaining)`}
         </span>
       </div>
 
       <h1 className="editorial-h1">{module.title}</h1>
-      <p className="subtitle-text">{module.subtitle}</p>
+
+      {/* Everyday-language Lesson Orientation (3 questions) */}
+      <section className="cards-grid" style={{ marginBottom: 'var(--space-14)' }} aria-label="Lesson Orientation">
+        <div className="callout-box callout-positive" style={{ marginBottom: 0 }}>
+          <strong>What will I do?</strong>
+          <div>Run the experiment &ldquo;{module.visualExperiment}&rdquo; and pass {requiredIds.length} checks.</div>
+        </div>
+        <div className="callout-box callout-supporting" style={{ marginBottom: 0 }}>
+          <strong>What should I watch?</strong>
+          <div>Watch which actor owns the change, the direction of arrows, and the boundary decision.</div>
+        </div>
+        <div className="callout-box callout-neutral" style={{ marginBottom: 0 }}>
+          <strong>What will I explain afterward?</strong>
+          <div>How to verify &ldquo;{module.acceptanceCheck}&rdquo; and recover from a boundary failure.</div>
+        </div>
+      </section>
 
       <div className="viz-toolbar">
         <div className="viz-badges">
@@ -158,12 +223,13 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
       </div>
 
       <div className="callout-box callout-positive">
-        <strong>{depth.toUpperCase()} PERSPECTIVE:</strong> {module.perspectives[depth]}
+        <strong>{depth.toUpperCase()} VIEW:</strong> {module.perspectives[depth]}
       </div>
 
       <section id="diagram" style={{ marginBottom: 'var(--space-18)' }}>
         <VisualizationEngine
           module={module}
+          depth={depth}
           selectedMethod={selectedMethod}
           onMethodChange={setSelectedMethod}
         />
@@ -206,15 +272,13 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
             <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>{liveBody}</pre>
           </div>
         )}
-        {failureOut && (
-          <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>{failureOut}</pre>
-        )}
+        {failureOut && <pre className="code-block" style={{ marginTop: 'var(--space-8)' }}>{failureOut}</pre>}
       </section>
 
       <section id="exercises" className="paper-card" style={{ marginBottom: 'var(--space-16)' }}>
         <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Graded Exercises ({module.exercises.length})</h2>
         <p className="subtitle-text">
-          Only a passing check of your actual prediction or executed response earns verified mastery.
+          Both checks must pass to earn module mastery ({remainingCount} remaining).
         </p>
         <div className="cards-grid">
           {module.exercises.map((ex) => {
@@ -224,7 +288,7 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
               <div key={ex.id} className="callout-box callout-neutral">
                 <div className="pill-row">
                   <span className="pill pill-mono">{ex.mode.toUpperCase()}</span>
-                  {verified && <span className="pill pill-progress">✓ Verified</span>}
+                  <span className="pill pill-mono">{verified ? '✓ Verified' : 'Not run'}</span>
                 </div>
                 <h3>{ex.title}</h3>
                 <p>{ex.prompt}</p>
@@ -245,11 +309,17 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="btn-paper btn-positive"
-                  onClick={() => checkExercise(ex.id)}
-                >
+                {ex.validation.type === 'fixture-check' && (
+                  <textarea
+                    aria-label={`Edit solution for ${ex.title}`}
+                    className="textarea-paper"
+                    style={{ marginBottom: '10px', minHeight: '90px' }}
+                    value={codeDrafts[ex.id] ?? ex.starterCode ?? ''}
+                    onChange={(e) => setCodeDrafts((prev) => ({ ...prev, [ex.id]: e.target.value }))}
+                  />
+                )}
+
+                <button type="button" className="btn-paper btn-positive" onClick={() => checkExercise(ex.id)}>
                   {ex.mode === 'prediction' ? 'Check Prediction' : 'Run & Verify Result'}
                 </button>
 
@@ -298,7 +368,7 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
         })}
       </section>
 
-      <section className="paper-card">
+      <section className="paper-card" style={{ marginBottom: 'var(--space-16)' }}>
         <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Study Notes (Local Persistence)</h2>
         <textarea
           className="textarea-paper"
@@ -306,6 +376,50 @@ export function ModuleDetailView({ module }: { module: CurriculumModule }) {
           value={state.notes[module.slug] ?? ''}
           onChange={(e) => setNote(module.slug, e.target.value)}
         />
+      </section>
+
+      {/* Recap & Named Next Lesson / Track Capstone / Course Completion */}
+      <section className="paper-card" aria-label="Lesson Recap and Next Step">
+        <h2 style={{ fontSize: 'var(--text-heading-md)' }}>Recap &amp; What Follows</h2>
+        <p className="subtitle-text">
+          You explored <strong>{module.title}</strong> ({module.visualExperiment}) and how to verify &ldquo;{module.acceptanceCheck}&rdquo;.
+        </p>
+
+        {isTrackBoundary ? (
+          <div>
+            <p className="subtitle-text">
+              You reached the end of <strong>{module.levelTitle}</strong>. Complete the track capstone to prove your work before advancing.
+            </p>
+            <div className="pill-row">
+              <Link href={`/projects/${capstoneId}`} className="btn-paper btn-positive">
+                Open {module.trackCode} Capstone →
+              </Link>
+              {nextModule && (
+                <Link href={`/${nextModule.path}/${nextModule.slug}`} className="btn-paper">
+                  Next lesson · {nextModule.title} →
+                </Link>
+              )}
+            </div>
+          </div>
+        ) : nextModule ? (
+          <div>
+            <p className="subtitle-text">
+              Next, <strong>{nextModule.title}</strong> builds directly on this step by exploring {nextModule.visualExperiment}.
+            </p>
+            <Link href={`/${nextModule.path}/${nextModule.slug}`} className="btn-paper btn-positive">
+              Next lesson · {nextModule.title} →
+            </Link>
+          </div>
+        ) : (
+          <div>
+            <p className="subtitle-text">
+              Course boundary reached! You have reached the final module of the {module.path} path. Review your verified progress and capstones.
+            </p>
+            <Link href="/progress" className="btn-paper btn-positive">
+              View Verified Completion Summary →
+            </Link>
+          </div>
+        )}
       </section>
     </div>
   );

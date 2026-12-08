@@ -22,8 +22,8 @@ export default function ProjectsPage() {
             <div className="callout-box callout-neutral">
               <strong>Rubric:</strong> {cap.rubric.join(' · ')}
             </div>
-            <Link href={`/${cap.path}`} className="btn-paper btn-positive">
-              Open {cap.trackCode} Track →
+            <Link href={`/projects/${cap.id}`} className="btn-paper btn-positive">
+              Open {cap.trackCode} Capstone →
             </Link>
           </article>
         ))}
