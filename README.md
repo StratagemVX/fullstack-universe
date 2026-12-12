@@ -1,246 +1,213 @@
-# Fullstack Universe — Zero-to-Production Interactive Frontend & Backend Engineering Laboratory
+# Full Stack Architecture
 
-**Author:** `@the.suryaptraa` · **Repository:** https://github.com/StratagemVX/fullstack-universe.git · **Live Production Deployment:** https://fullstack-universe.vercel.app
+[Open the course](https://full-stack-architecture.vercel.app) · [Explore projects](https://full-stack-architecture.vercel.app/#/projects) · [Try a lab](https://full-stack-architecture.vercel.app/#/studio) · [Practice](https://full-stack-architecture.vercel.app/#/practice)
 
-Fullstack Universe is an interactive computer science textbook and live full-stack engineering workbench built for learning how modern web applications, APIs, databases, and distributed systems actually work—from a single click in the browser (`DOM` & `CSSOM` → `fetch`) across AuthN/AuthZ gates, `node:sqlite` `BEGIN IMMEDIATE` transactions, `Idempotency-Key` replay, GraphQL field resolution, gRPC/Connect, WebSockets (RFC 6455), OWASP trust boundaries, and Arrange–Act–Assert test verification.
+Follow a browser click through a frontend, a gateway, application services and storage. Pause an animated diagram to inspect one transfer, then see how a failed operation changes the response.
 
----
+**39 modules · 252 lessons · 25 project walkthroughs · 369 project steps**
 
-## Visual Tour & Screenshots
+This branch contains the standalone browser edition maintained by **@the.suryaputraa**. The main branch contains a separate Fullstack Universe application. Keep this branch independent. Merging its complete file tree into main would replace the existing app.
 
-### 1. Guided Robotics Workshop Trace (`/`) — *1 Seat Left*
+## A first session
 
-The homepage opens with the flagship **Robotics Workshop Reservation** interactive 10-step trace (`FRONTEND` → `NETWORK` → `AUTHZ` → `DATABASE` → `VERIFY`), pairing a deterministic 2.5D isometric SVG stage with live browser preview, step-by-step explanations, and real API assertions.
+1. Open [Request journey](https://full-stack-architecture.vercel.app/#/request-journey/1). Follow the moving packet and compare the outgoing request with the return path.
+2. Try [Click to render](https://full-stack-architecture.vercel.app/#/studio/fetch). Identify the point where the browser has data but still needs to update the screen.
+3. Open [E-commerce](https://full-stack-architecture.vercel.app/#/projects/1). Select **Play walkthrough** or move one step at a time. Use **Inspect** to read the sample data. Click a component to see its role.
+4. Jump to the conflict step. Predict what the second buyer should see when two customers try to buy the last pair of headphones.
+5. Choose [Build it yourself](https://full-stack-architecture.vercel.app/#/projects/1/challenge) to assemble a path and test a design choice.
 
-| Home & Robotics Workshop (`/`) | Step 8 · UI Repaint (`Seat reserved`) |
-| :---: | :---: |
-| ![Home Robotics Workshop](docs/screenshots/01-home-robotics-workshop.png) | ![Step 8 UI Repaint](docs/screenshots/02-home-trace-step8-repaint.png) |
+### Worked example — the last item in stock
 
-| Platform Directory Dialog (`#platform-directory`) | Mobile Responsive (`390px` · Zero Overflow) |
-| :---: | :---: |
-| ![Platform Directory Dialog](docs/screenshots/32-directory-modal.png) | ![Mobile 390px](docs/screenshots/33-mobile-responsive.png) |
+The catalogue shows one unit of H42 for ₹2,499. The cart holds a SKU and quantity. The service must check availability again because another buyer may have submitted an order since the page loaded.
 
-### 2. Visual Lab (37 Scene Families), 2.5D World (7 Layers) & Architecture
-
-| Visual Lab · 37 Scene Families (`/visual-lab`) | 2.5D Architecture World · 7 Layers (`/2.5d-world`) |
-| :---: | :---: |
-| ![Visual Lab](docs/screenshots/09-visual-lab.png) | ![2.5D World](docs/screenshots/10-25d-world.png) |
-
-| Architecture Builder (`/architecture-builder`) | Architecture Explorer (`/architecture-explorer`) |
-| :---: | :---: |
-| ![Architecture Builder](docs/screenshots/11-architecture-builder.png) | ![Architecture Explorer](docs/screenshots/12-architecture-explorer.png) |
-
-### 3. Frontend (`F01`–`F12`), Backend (`B01`–`B12`) & Full-Stack Curriculum
-
-| Frontend Path · 120 Modules (`/frontend`) | Backend Path · 120 Modules (`/backend`) |
-| :---: | :---: |
-| ![Frontend Path](docs/screenshots/03-frontend-path.png) | ![Backend Path](docs/screenshots/04-backend-path.png) |
-
-| Full-Stack Integrated Lab (`/fullstack`) | 24-Track Roadmap (`/roadmap`) |
-| :---: | :---: |
-| ![Full-Stack Lab](docs/screenshots/05-fullstack-lab.png) | ![24-Track Roadmap](docs/screenshots/06-roadmap.png) |
-
-| All 240 Modules Catalog (`/modules`) | Module Detail (`/modules/introduction-to-apis`) |
-| :---: | :---: |
-| ![All 240 Modules](docs/screenshots/07-modules-catalog.png) | ![Module Detail](docs/screenshots/08-module-detail.png) |
-
-### 4. Interactive Engineering, Testing & Security Labs
-
-| API Playground (`/playground`) | Frontend Interactive Labs (`/labs/frontend`) | Backend Interactive Labs (`/labs/backend`) |
-| :---: | :---: | :---: |
-| ![API Playground](docs/screenshots/13-api-playground.png) | ![Frontend Labs](docs/screenshots/14-frontend-labs.png) | ![Backend Labs](docs/screenshots/15-backend-labs.png) |
-
-| Testing Universe (`/labs/testing`) | Security & OWASP Lab (`/labs/security`) | Database Explorer (`/database-explorer`) |
-| :---: | :---: | :---: |
-| ![Testing Universe](docs/screenshots/16-testing-universe.png) | ![Security OWASP Lab](docs/screenshots/17-security-owasp-lab.png) | ![Database Explorer](docs/screenshots/18-database-explorer.png) |
-
-| Coding Lab (`/coding-lab`) | Command Lab (`/command-lab`) | Debugging Lab (`/debugging`) |
-| :---: | :---: | :---: |
-| ![Coding Lab](docs/screenshots/19-coding-lab.png) | ![Command Lab](docs/screenshots/20-command-lab.png) | ![Debugging Lab](docs/screenshots/21-debugging-lab.png) |
-
-### 5. Protocol, Auth, Monitoring, Capstones & Reference
-
-| GraphQL Lab (`/labs/graphql`) | WebSocket Lab (`/labs/websocket`) | Auth & Session Lab (`/labs/auth`) | Monitoring Lab (`/labs/monitoring`) |
-| :---: | :---: | :---: | :---: |
-| ![GraphQL Lab](docs/screenshots/22-protocol-labs-graphql.png) | ![WebSocket Lab](docs/screenshots/23-protocol-labs-websocket.png) | ![Auth Lab](docs/screenshots/24-protocol-labs-auth.png) | ![Monitoring Lab](docs/screenshots/25-monitoring-lab.png) |
-
-| 24 Track Capstones (`/projects`) | Progress (`/progress`) | Interview Prep (`/interview-prep`) | Encyclopedia (`/encyclopedia`) |
-| :---: | :---: | :---: | :---: |
-| ![Track Capstones](docs/screenshots/26-capstones-projects.png) | ![Progress](docs/screenshots/27-progress-dashboard.png) | ![Interview Prep](docs/screenshots/28-interview-prep.png) | ![Encyclopedia](docs/screenshots/29-encyclopedia-glossary.png) |
-
-| Docs & Contracts (`/docs`) | Credits & Attribution (`/credits`) |
-| :---: | :---: |
-| ![Docs & Contracts](docs/screenshots/30-docs-contracts.png) | ![Credits](docs/screenshots/31-credits-page.png) |
-
----
-
-## Ten-State Robotics Workshop Model & Scenario Arithmetic
-
-All HUD readouts (`Phase`, `Workshop API Requests`, `Seats Left`), browser screen previews, and isometric node states in `WorkshopFullstackShowcase.tsx` are computed from one unified 10-step scenario state:
-
-| Step | Label | Phase | What Happens | API Reqs | Seats Left |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| `1` | `Load page` | `FRONTEND` | Cached DNS reused; HTML → DOM + CSSOM → Paint displays `"Robotics workshop · 1 seat left"` | `0` | `1` |
-| `2` | `Local UI` | `FRONTEND` | Room 204 details toggled open locally (`aria-expanded="true"`); no network I/O | `0` | `1` |
-| `3` | `Submit` | `FRONTEND` | Button disables (`Reserving...`) to prevent double-submit; `Idempotency-Key: ws-reserve-001` prepared | `1` | `1` |
-| `4` | `POST /reserve` | `NETWORK` | `POST /api/v1/workshops/robotics/reserve` crosses the browser-to-API boundary over HTTP | `1` | `1` |
-| `5` | `AuthZ Gate` | `AUTHZ` | Bearer JWT / session identity verified and role authorization checked before touching DB | `1` | `1` |
-| `6` | `DB Commit` | `DATABASE` | SQLite `BEGIN IMMEDIATE` transaction executes `WHERE seats_left >= 1` (`1 → 0`) | `1` | `0` |
-| `7` | `201 Created` | `NETWORK` | API returns `201 Created` JSON payload with reservation ID and `X-Request-Id` | `1` | `0` |
-| `8` | `UI Repaint` | `FRONTEND` | Browser repaints card to `"Seat reserved"` and updates remaining count to `0 seats left` | `1` | `0` |
-| `9` | `Conflict 409` | `DATABASE` | Competing second request hits `seats_left = 0` (`409 Conflict`) or unauthenticated gate (`401`) | `2` | `0` |
-| `10` | `Prove it` | `VERIFY` | Retrying with the same `Idempotency-Key` replays safely; Arrange–Act–Assert suite verifies contract | `2` | `0` |
-
----
-
-## Complete 24-Track Curriculum (240 Modules · 480 Exercises · 24 Capstones)
-
-All counts, routes, and exercises are driven by `CURRICULUM_MANIFEST` (`packages/curriculum/src/index.ts`, v`2.0.0`):
-
-### Frontend Path (`F01`–`F12` · 120 Modules)
-
-| Track | Difficulty | Title | Capstone Outcome |
-| :--- | :--- | :--- | :--- |
-| `F01` | Beginner | Frontend foundations | Build a semantic, responsive personal dashboard. |
-| `F02` | Beginner | CSS and responsive design | Build a mobile-first product catalog with a tokenized theme. |
-| `F03` | Beginner | JavaScript essentials | Create an interactive calculator and data-filter view. |
-| `F04` | Developer | Browser runtime and network | Build a request timeline and rendering diagnostic. |
-| `F05` | Developer | TypeScript and frontend architecture | Build a typed product editor with validated data boundaries. |
-| `F06` | Developer | React fundamentals | Build a component-based shopping cart. |
-| `F07` | Architect | Advanced React and state | Build a resilient query-driven dashboard. |
-| `F08` | Architect | Routing, rendering and frameworks | Build a multi-route app with appropriate rendering strategies. |
-| `F09` | Developer | Forms, APIs and real-time UI | Build a synthetic order dashboard with resilient network states. |
-| `F10` | Developer | Accessibility and design systems | Build a documented, keyboard-operable UI library. |
-| `F11` | Developer | Frontend testing and debugging | Create a tested UI feature and regression evidence. |
-| `F12` | Architect | Frontend production engineering | Deliver an accessible, tested, deployed frontend capstone. |
-
-### Backend Path (`B01`–`B12` · 120 Modules)
-
-| Track | Difficulty | Title | Capstone Outcome |
-| :--- | :--- | :--- | :--- |
-| `B01` | Beginner | Internet and API foundations | Build a deterministic browser-to-service network simulator. |
-| `B02` | Beginner | REST API engineering | Build versioned product CRUD with a documented contract. |
-| `B03` | Developer | Backend runtime and architecture | Build a layered service with controlled middleware. |
-| `B04` | Developer | Database foundations | Create relational persistence for a synthetic store. |
-| `B05` | Developer | Identity and authorization | Implement an isolated role-aware demo with safe session flows. |
-| `B06` | Developer | API reliability and advanced REST | Build resilient order processing with consistency guarantees. |
-| `B07` | Architect | API protocols and documentation | Build and document a multi-protocol inventory service. |
-| `B08` | Architect | Events, queues and real-time systems | Build a synthetic event-driven notification service. |
-| `B09` | Architect | Distributed systems and system design | Build a visual multi-service architecture with trade-offs. |
-| `B10` | Developer | Backend testing and security verification | Deliver a tested service with defensive control evidence. |
-| `B11` | Architect | Production backend and observability | Deploy an observable service with recovery and release controls. |
-| `B12` | Architect | Industry APIs and backend mastery | Deliver a synthetic integration project with contracts and threat model. |
-
----
-
-## Platform Directory (35 Routes)
-
-| Group | Routes & Descriptions |
-| :--- | :--- |
-| **Learning Paths (7)** | `/` (Home · Robotics Workshop), `/frontend` (`F01`–`F12`, 120 modules + `/frontend/[slug]`), `/backend` (`B01`–`B12`, 120 modules + `/backend/[slug]`), `/fullstack` (Full-Stack Integrated Lab), `/roadmap` (24-Track Roadmap), `/modules` (All 240 Modules + `/modules/[slug]`), `/rest-mastery` (HTTP semantics, ETags, idempotency, RFC 9457) |
-| **Practice & Labs (18)** | `/playground` (Typed API Playground), `/visual-lab` (37 Isometric 2.5D Scene Families), `/2.5d-world` (7-Layer Semantic Zoom Explorer; `/3d-world` redirects here), `/labs/frontend` (DOM, Box Model, Flexbox/Grid, Event Loop), `/labs/backend` (Routing, SQL Transactions, Cache, Queues), `/labs/testing` (Testing Universe · Arrange–Act–Assert), `/labs/security` (Security & OWASP 6-Frame Lab), `/database-explorer` (Live SQLite Tables & Diffs), `/coding-lab` (Controlled Exercise Evaluator), `/command-lab` (Safe cURL & CLI Simulator), `/architecture-builder` (Topology Composer), `/debugging` (Symptom → Trace → Fix → Test), `/architecture-explorer` (REST vs GraphQL vs gRPC vs Event-Driven), `/labs/graphql` (GraphQL Lab), `/labs/grpc` (gRPC & Connect Lab), `/labs/websocket` (RFC 6455 WebSocket Lab), `/labs/webhooks` (HMAC-SHA256 Webhooks Lab), `/labs/auth` (Auth & Session Lab), `/labs/monitoring` (Monitoring & Metrics Lab) |
-| **Projects & Progress (4)** | `/projects` (24 Track Capstones + `/projects/[id]`), `/progress` (Verified Mastery Dashboard), `/bookmarks` (Saved Lessons), `/notes` (Study Notes with JSON Export) |
-| **Reference & Credits (6)** | `/encyclopedia` (6 Engineering Guides), `/glossary` (8 Beginner-Friendly Terms), `/interview-prep` (240 Explain → Debug → Design Questions), `/docs` (OpenAPI, AsyncAPI & Capability Matrix), `/settings` (Depth Mode, Reduced Motion, Contrast), `/credits` (Creator & Attribution) |
-
----
-
-## Backend API Endpoints (66 Routes + WebSocket)
-
-- **Health, Readiness & Specs**: `GET /`, `GET /api/health`, `GET /api/ready`, `GET /api/openapi.json` (OpenAPI 3.1.0), `GET /api/asyncapi.json` (AsyncAPI 3.0.0), `GET /.well-known/openid-configuration` (OIDC Discovery)
-- **Robotics Workshop Flagship**: `GET /api/v1/workshops/robotics`, `POST /api/v1/workshops/robotics/reserve` (atomic SQLite + `Idempotency-Key`), `POST /api/v1/workshops/robotics/reset`
-- **REST & Transactions**: `GET/POST /api/v1/products`, `GET/PUT/PATCH/DELETE /api/v1/products/:id` (with `ETag` / `If-Match`), `POST /api/v1/products/bulk`, `GET /api/v1/products/export/ndjson`, `GET /api/v0/products-legacy`, `GET/POST /api/v1/orders`, `GET/POST /api/v1/students`, `GET /api/v1/courses`, `GET /api/v1/books`, `GET/POST /api/v1/sandbox/state|reset`
-- **Auth & Security**: `POST /api/v1/auth/login` (`scryptSync` + HS256 JWT), `POST /api/v1/auth/refresh` (SHA-256 rotation & family revocation), `POST /api/v1/auth/logout`, `GET /api/v1/auth/oauth/demo`, `GET /api/v1/users/me`, `GET /api/v1/admin/audit` (RBAC `401`/`403`)
-- **Protocols & Real-Time**: `POST /graphql`, `GET /api/grpc/proto`, `POST /api/grpc/inventory.InventoryService/GetStock`, `GET /api/grpc/inventory.InventoryService/WatchStock`, `GET/POST /api/v1/soap`, `POST /api/v1/rpc`, `GET /api/v1/sse/stream`, `WS /ws`, `POST /api/v1/webhooks/dispatch`, `POST /api/v1/webhooks/verify`, `GET /api/v1/monitoring/metrics`, `GET /api/v1/architecture/compare`
-- **Controlled Sandboxes**: `POST /api/v1/playground/execute` (allowlisted internal sandbox only), `POST /api/v1/lab/evaluate` (predefined safe exercises; `/api/v1/lab/execute` returns `403 Forbidden`)
-
----
-
-## Repository Structure
-
-```text
-.
-├── apps/
-│   ├── api/                       # Express + node:sqlite + ws standalone backend (port 4000)
-│   └── web/                       # Next.js 15 App Router frontend + /api/[...slug] & /graphql routes (port 3000)
-├── packages/
-│   ├── curriculum/                # 24 tracks, 240 modules, 480 exercises, 24 capstones, encyclopedia & glossary
-│   └── design-tokens/             # Warm-paper (#F7EFE4) semantic color, typography, spacing & shadow tokens
-├── tests/
-│   ├── layoutValidator.test.mjs   # Isometric geometry & >=28px collision-free layout validation
-│   └── e2e.spec.mjs               # Playwright E2E, directory dialog, Visual Lab & 390px responsive suite
-├── docs/
-│   └── screenshots/               # 33 Playwright-captured high-DPI screenshots across desktop & mobile
-├── DESIGN.md                      # Visual language, token contract & 2.5D engine rules
-├── SECURITY.md                    # Security boundaries, auth, SSRF allowlist & atomic persistence rules
-├── vercel.json                    # Vercel monorepo Next.js build configuration
-└── package.json                   # npm workspaces root
+```mermaid
+sequenceDiagram
+    participant UI as Browser
+    participant API as Checkout service
+    participant DB as Inventory
+    participant Pay as Payments
+    UI->>API: Submit H42, quantity 1, key buy-81
+    API->>DB: Reserve one unit if available
+    alt Reservation succeeds
+        DB-->>API: Order O81 pending
+        API->>Pay: Authorize 249900 paise
+        Pay-->>API: Authorized
+        API->>Pay: Capture for O81
+        Pay-->>API: Paid
+        API->>DB: Confirm order
+        API-->>UI: 201 Created
+    else Last unit already reserved
+        DB-->>API: No matching row
+        API-->>UI: 409 Conflict
+    end
 ```
 
----
+The diagram simplifies the path. In the animation, inspect the gateway, the receipt worker and the UI update separately. The conditional stock update addresses contention. The operation key identifies a retry of the same checkout. These solve different problems.
 
-## Quick Start & Verification
+## Learning map
 
-### Prerequisites
+Each link opens the first lesson in its module. Start with the browser and network, continue through services and data, then use the testing and operations modules to evaluate trade-offs.
 
-- **Node.js** `>= 22.0.0` (required for built-in `node:sqlite`)
-- **npm** `>= 10`
+<details>
+<summary>All 39 modules and lesson counts</summary>
 
-### Local Development
+| # | Module | Lessons |
+|---:|---|---:|
+| 1 | [Foundations](https://full-stack-architecture.vercel.app/#/request-journey/1) | 3 |
+| 2 | [Computer basics](https://full-stack-architecture.vercel.app/#/study-cpu-instructions/1) | 8 |
+| 3 | [Internet basics](https://full-stack-architecture.vercel.app/#/study-internet-routing/1) | 8 |
+| 4 | [Frontend](https://full-stack-architecture.vercel.app/#/render/1) | 3 |
+| 5 | [Layout and accessibility](https://full-stack-architecture.vercel.app/#/study-semantic-html/1) | 8 |
+| 6 | [JavaScript runtime](https://full-stack-architecture.vercel.app/#/study-javascript-engine/1) | 8 |
+| 7 | [Browser storage](https://full-stack-architecture.vercel.app/#/study-cookies/1) | 8 |
+| 8 | [React engineering](https://full-stack-architecture.vercel.app/#/study-props/1) | 8 |
+| 9 | [Rendering strategies](https://full-stack-architecture.vercel.app/#/study-csr/1) | 8 |
+| 10 | [Browser & network](https://full-stack-architecture.vercel.app/#/dns/1) | 3 |
+| 11 | [Backend](https://full-stack-architecture.vercel.app/#/routing/1) | 3 |
+| 12 | [Server runtime](https://full-stack-architecture.vercel.app/#/study-node-js-runtime/1) | 8 |
+| 13 | [API contracts](https://full-stack-architecture.vercel.app/#/rest/1) | 3 |
+| 14 | [API formats](https://full-stack-architecture.vercel.app/#/study-soap/1) | 8 |
+| 15 | [API design](https://full-stack-architecture.vercel.app/#/study-crud/1) | 8 |
+| 16 | [Databases](https://full-stack-architecture.vercel.app/#/sql/1) | 3 |
+| 17 | [Relational design](https://full-stack-architecture.vercel.app/#/study-primary-keys/1) | 8 |
+| 18 | [Storage engines](https://full-stack-architecture.vercel.app/#/study-postgresql/1) | 8 |
+| 19 | [Distributed data](https://full-stack-architecture.vercel.app/#/study-acid-properties/1) | 8 |
+| 20 | [Data delivery](https://full-stack-architecture.vercel.app/#/pagination/1) | 3 |
+| 21 | [Auth & security](https://full-stack-architecture.vercel.app/#/auth/1) | 3 |
+| 22 | [Identity](https://full-stack-architecture.vercel.app/#/study-registration/1) | 8 |
+| 23 | [Application safety](https://full-stack-architecture.vercel.app/#/study-cors/1) | 8 |
+| 24 | [Reliability](https://full-stack-architecture.vercel.app/#/limits/1) | 3 |
+| 25 | [Background work](https://full-stack-architecture.vercel.app/#/jobs/1) | 3 |
+| 26 | [Testing](https://full-stack-architecture.vercel.app/#/unit/1) | 3 |
+| 27 | [Test engineering](https://full-stack-architecture.vercel.app/#/study-jest-unit-tests/1) | 8 |
+| 28 | [Quality labs](https://full-stack-architecture.vercel.app/#/study-load-testing-with-k6/1) | 8 |
+| 29 | [Developer workflow](https://full-stack-architecture.vercel.app/#/study-linux-paths/1) | 8 |
+| 30 | [Deployment](https://full-stack-architecture.vercel.app/#/ci/1) | 3 |
+| 31 | [Containers](https://full-stack-architecture.vercel.app/#/study-docker-images/1) | 8 |
+| 32 | [Cloud platforms](https://full-stack-architecture.vercel.app/#/study-aws-fundamentals/1) | 8 |
+| 33 | [Release engineering](https://full-stack-architecture.vercel.app/#/study-infrastructure-as-code/1) | 8 |
+| 34 | [Architecture patterns](https://full-stack-architecture.vercel.app/#/study-monolith/1) | 8 |
+| 35 | [Distributed workflows](https://full-stack-architecture.vercel.app/#/study-event-driven-design/1) | 8 |
+| 36 | [Observability](https://full-stack-architecture.vercel.app/#/study-application-logs/1) | 8 |
+| 37 | [Reliability and cost](https://full-stack-architecture.vercel.app/#/study-throughput/1) | 8 |
+| 38 | [AI applications](https://full-stack-architecture.vercel.app/#/study-tokens-and-context/1) | 8 |
+| 39 | [Performance design](https://full-stack-architecture.vercel.app/#/study-critical-rendering-path/1) | 8 |
+</details>
 
-```bash
-npm install
-npm run typecheck
-npm run build
-npm test
-npm run dev
+## Project directory
+
+Every walkthrough combines an example user action, a request trace, a response, a failure and recovery case, a test and a release check. Use the timeline to revisit any step.
+
+| Project | Design problem | Steps |
+|---|---|---:|
+| [E-commerce](https://full-stack-architecture.vercel.app/#/projects/1) | Reserve stock before confirming a purchase | 18 |
+| [Food delivery](https://full-stack-architecture.vercel.app/#/projects/2) | Update the delivery estimate after pickup | 19 |
+| [Ride booking](https://full-stack-architecture.vercel.app/#/projects/3) | Assign the nearest available driver | 15 |
+| [Chat](https://full-stack-architecture.vercel.app/#/projects/4) | Deliver messages after reconnect | 14 |
+| [Social feed](https://full-stack-architecture.vercel.app/#/projects/5) | Order posts using a stable cursor | 14 |
+| [Video streaming](https://full-stack-architecture.vercel.app/#/projects/6) | Switch bitrate as bandwidth changes | 15 |
+| [Learning platform](https://full-stack-architecture.vercel.app/#/projects/7) | Resume a lesson on another device | 14 |
+| [Bank simulator](https://full-stack-architecture.vercel.app/#/projects/8) | Commit a debit and credit atomically | 14 |
+| [Hospital portal](https://full-stack-architecture.vercel.app/#/projects/9) | Check permission before showing a record | 14 |
+| [Git hosting](https://full-stack-architecture.vercel.app/#/projects/10) | Run checks on a proposed commit | 15 |
+| [Cloud drive](https://full-stack-architecture.vercel.app/#/projects/11) | Resume a multipart file upload | 15 |
+| [AI assistant](https://full-stack-architecture.vercel.app/#/projects/12) | Stream an answer with supporting sources | 15 |
+| [Smart campus](https://full-stack-architecture.vercel.app/#/projects/13) | Enrol a student in an open course | 14 |
+| [URL shortener](https://full-stack-architecture.vercel.app/#/projects/14) | Resolve a short key to its destination | 14 |
+| [Ticket booking](https://full-stack-architecture.vercel.app/#/projects/15) | Expire an unpaid seat hold | 15 |
+| [News publishing](https://full-stack-architecture.vercel.app/#/projects/16) | Publish a corrected article | 14 |
+| [Weather dashboard](https://full-stack-architecture.vercel.app/#/projects/17) | Show the latest reading with a timestamp | 14 |
+| [Document editor](https://full-stack-architecture.vercel.app/#/projects/18) | Merge edits from two participants | 15 |
+| [Music streaming](https://full-stack-architecture.vercel.app/#/projects/19) | Resume playback from a saved position | 15 |
+| [Warehouse](https://full-stack-architecture.vercel.app/#/projects/20) | Apply a barcode scan once | 14 |
+| [Appointment planner](https://full-stack-architecture.vercel.app/#/projects/21) | Reserve an appointment across time zones | 14 |
+| [Expense tracker](https://full-stack-architecture.vercel.app/#/projects/22) | Confirm a parsed receipt before saving | 14 |
+| [Image gallery](https://full-stack-architecture.vercel.app/#/projects/23) | Generate thumbnails in the background | 15 |
+| [Notifications](https://full-stack-architecture.vercel.app/#/projects/24) | Deliver an alert to each subscriber | 15 |
+| [Search engine](https://full-stack-architecture.vercel.app/#/projects/25) | Rank results for a typed query | 14 |
+
+## Practice and controls
+
+| Area | Activity |
+|---|---|
+| [Database lab](https://full-stack-architecture.vercel.app/#/studio/database) | Compare a scan of one million records with an index and a cache hit. |
+| [Code lab](https://full-stack-architecture.vercel.app/#/studio/code) | Change sample inputs and step through the calculation. |
+| [Terminal](https://full-stack-architecture.vercel.app/#/studio/terminal) | Practice supported commands in a simulator. |
+| [Debugging](https://full-stack-architecture.vercel.app/#/studio/debug) | Inspect symptoms and choose a fix. |
+| [Scale lab](https://full-stack-architecture.vercel.app/#/studio/scale) | Examine how load changes the design. |
+| [Interview](https://full-stack-architecture.vercel.app/#/interview) | Check understanding with assessment questions. |
+| [Cheatsheets](https://full-stack-architecture.vercel.app/#/cheatsheets) | Review concepts between exercises. |
+
+Use **Ctrl/⌘ + K** to search, arrow keys to step through a scene, **R** to replay, **Space** to pause or resume the animation and **Esc** to leave an expanded view. Shortcuts depend on focus. On narrow screens, open the menu for the step list and scroll below the diagram for the explanation.
+
+## Run locally
+
+The deployed files are also the editable source. No package installation, transpiler, API key or database is required. Use Git and Python 3 for the following commands.
+
+```sh
+git clone --single-branch --branch full-stack-architecture https://github.com/StratagemVX/fullstack-universe.git full-stack-architecture
+cd full-stack-architecture
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-- **Frontend (`apps/web`)**: `http://localhost:3000`
-- **Standalone Backend (`apps/api`)**: `http://localhost:4000` (`ws://localhost:4000/ws`)
+On Windows, use `py -3` in place of `python3`. Open [localhost](http://127.0.0.1:8080/) and stop the server with Ctrl+C.
 
-### Verification Suites
+## Implementation
 
-```bash
-# 1. Workspace TypeScript check across all 4 packages
-npm run typecheck
+The browser loads classic scripts in the order specified in the HTML. Hash navigation selects a lesson or project without a server round trip. Each step supplies named actors, a route and example data. The renderer turns each transfer into timed motion on an SVG scene. The guide highlights the active transfer.
 
-# 2. Curriculum manifest, Express + SQLite API tests, and 2.5D layout validator
-npm test
+| File | Responsibility |
+|---|---|
+| [index.html](dist/index.html) | Entry point, dialogs, footer and script order |
+| [site.css](dist/site.css) | Responsive panels, theme, diagram and controls |
+| [course.js](dist/course.js) · [atlas.js](dist/atlas.js) | Course definitions, module ordering and lesson data |
+| [models.js](dist/models.js) | Lesson scenario generation |
+| [stage.js](dist/stage.js) | Scene geometry, SVG components, packet movement and timing |
+| [journeys.js](dist/journeys.js) | Project stories, per-step actors, inspector data and playback |
+| [studio.js](dist/studio.js) | Labs, assessments, project catalogue and builder |
+| [storage.js](dist/storage.js) · [app.js](dist/app.js) | Preferences, progress, navigation, search and input handling |
+| [icons.js](dist/icons.js) · [stack.svg](dist/stack.svg) · [mono.woff2](dist/mono.woff2) | Icons, site mark and locally served typography |
+| [tests/check.cjs](tests/check.cjs) | Dependency-free integrity check |
+| [vercel.json](vercel.json) | Static deployment settings |
 
-# 3. Playwright E2E & responsive regression suite
-npm run build
-npm run test:e2e
+### Simulation boundaries and saved data
+
+Requests, payment events, identity checks, database changes, terminal exercises and release actions are teaching models. They do not contact a bank, run a shell or provision infrastructure. Use fictional data. Timings illustrate execution order and should not be used as performance benchmarks.
+
+Preferences, the last lesson, completed lessons, practice answers, scores and solved challenges use browser local storage with the `stack-` prefix. Different domains and browser profiles have separate progress. Clearing site data erases local progress. If storage is disabled, the app can run without persisting changes.
+
+### Editing and testing
+
+1. Keep existing lesson IDs stable so bookmarked links continue to work. Project URLs use one-based positions. Append projects to preserve old links.
+2. Keep the project catalogue, stories, failure routes and challenge answers aligned by index. Give each actor coordinates and check each transfer in both directions.
+3. Run the following from the repository root with Node.js 22 or later.
+
+```sh
+node tests/check.cjs
 ```
 
-**Serverless vs. Persistent Hosting:** On Vercel serverless deployments, REST, GraphQL, Connect-JSON, SSE (`/api/v1/sse/stream`), and OpenAPI endpoints run via same-origin Next.js route handlers (`apps/web/src/app/api/[...slug]/route.ts`). Full persistent RFC 6455 `/ws` WebSocket upgrades and `node:sqlite` file persistence run on the standalone `apps/api` server (port `4000`).
+The check reads HTML assets, loads the scripts in a minimal context, checks lesson IDs, project ordering, coordinates, route endpoints and published counts. Update expected counts when intentionally expanding the course. It skips DOM rendering.
 
----
+For browser QA, load a deep link directly, play and pause a walkthrough, inspect a transfer, open a challenge, switch themes and refresh. Check desktop and phone widths for obscured labels. If a script fails to load, confirm the server root is `dist` and filenames match exactly. If a route opens the first lesson, check its ID and the leading `#/`.
 
-## Credits, References & Standards Acknowledgements
+## Deployment
 
-- **Creator & Maintainer**: `@the.suryaptraa` ([`/credits`](apps/web/src/app/credits/page.tsx))
-- **Designed to Scale** (`https://designed-to-scale.vercel.app/`, by `@DilumSanjaya`): Primary pedagogical and visual design inspiration for step-driven isometric architectural storytelling, warm-paper editorial textbook aesthetic (`#F7EFE4` / `#1D1B18`), progressive topology expansion, and interactive trace walkthroughs. All copy, 2.5D SVG illustrations (`DiagramLayoutEngine.ts` / `IsometricIcons.tsx`), Robotics Workshop scenarios, and application source code in Fullstack Universe were authored independently.
-- **GitHub Universe** (`https://github-universe-omega.vercel.app/`): Reference inspiration for structured multi-module technical curriculum organization and interactive engineering lab workflows.
-- **Protocol & Engineering Standards**:
-  - **IETF RFC 9110** — HTTP Semantics (Safe methods, `ETag` / `If-Match` conditional requests)
-  - **IETF RFC 5789** — PATCH Method for HTTP
-  - **IETF RFC 6455** — The WebSocket Protocol (Status codes `1000` Normal Closure vs. `1006` Abnormal Closure)
-  - **IETF RFC 9457** — Problem Details for HTTP APIs
-  - **OpenAPI Specification 3.1.0**, **AsyncAPI Specification 3.0.0**, **GraphQL Specification**, **Protocol Buffers / Connect-JSON**, **OAuth 2.0 / PKCE / JWT (RFC 7519)**, **OpenID Connect Discovery 1.0**, and **OWASP API Security Top 10**
+The [production site](https://full-stack-architecture.vercel.app) uses a separate Vercel project named `full-stack-architecture`. Its initial production deployment used the static files directly. A Git push alone does not update that deployment.
 
----
+For a manual release with the Vercel CLI, check out this branch, run the integrity test and link the repository root to the existing **full-stack-architecture** project. Verify the selected account and project before publishing.
 
-## Verified Direct Third-Party Dependency Licenses
+```sh
+vercel link --project full-stack-architecture
+vercel
+# Review the preview before promoting the same source.
+vercel --prod
+```
 
-| Package | Version | License (SPDX) | Role |
-| :--- | :--- | :--- | :--- |
-| `next` | `15.5.29` | `MIT` | App Router framework & serverless API routes |
-| `react` / `react-dom` | `19.3.1` | `MIT` | UI rendering |
-| `lucide-react` | `0.475.0` | `ISC` | UI icons |
-| `express` | `4.22.3` | `MIT` | Standalone educational API server |
-| `cors` | `2.8.6` | `MIT` | CORS middleware |
-| `ws` | `8.23.1` | `MIT` | Standalone RFC 6455 WebSocket server |
-| `typescript` | `5.9.3` | `Apache-2.0` | Type checking & compilation |
-| `tsx` | `4.23.15` | `MIT` | TypeScript dev watch runner for API |
-| `concurrently` | `9.2.5` | `MIT` | Concurrent dev server orchestration |
-| `@playwright/test` | `1.65.2` | `Apache-2.0` | End-to-end & visual regression testing |
+Serve only `dist` with the Other framework preset. The hash routes need no rewrite rule. For rollback, redeploy a previously verified version of this project. Keep the site configuration and credentials outside version control.
+
+## Rights and acknowledgements
+
+Designed & Developed by **@the.suryaputraa**  
+© 2026 Full Stack Architecture. All rights reserved.
+
+This release includes [JetBrains Mono under the SIL Open Font License](dist/JetBrains-LICENSE.txt) and [Lucide icons under their included license terms](dist/Lucide-LICENSE.txt). Preserve these notices when distributing the corresponding assets. No additional open-source license is granted for the project-specific material.
